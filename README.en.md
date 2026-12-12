@@ -25,6 +25,25 @@ Result        春秋 Native Check 4.6.6 -> Normal
 - `隐藏应用列表生效 (2)` (hidden app list): a custom `fgetpriority` KPM returns `ESRCH` only for the UIDs hidden by HMA, avoiding the `找到了Fgetpriority` probe.
 - `seccomp过滤已开启` (seccomp filtering): this solution does not use a UID/seccomp module, so that detection stays clean.
 
+## Play Integrity
+
+The same setup also passes Play Integrity, and the Play Store's *Play Protect certification* page reports **Device is certified**:
+
+| Play Protect certification | Play Integrity API Checker |
+|---|---|
+| ![Play Store shows device is certified](docs/play-store-certified.png) | ![BASIC / DEVICE / STRONG all pass](docs/play-integrity-strong.jpg) |
+
+```text
+MEETS_BASIC_INTEGRITY    PASS
+MEETS_DEVICE_INTEGRITY   PASS
+MEETS_STRONG_INTEGRITY   PASS
+Play Protect             Device is certified
+```
+
+This is not part of the 春秋 scan. It is a Google-side cross-check that the same hiding stack (SukiSU Nova + KernelPatch KPM + SUSFS + keybox spoofing) does not read as an uncertified or tampered device.
+
+> The screenshot environment additionally runs LiteGapps (GMS / GSF / Play Store) and Play Integrity API Checker. The keybox comes from AlwaysStrongFork, with an auto-renewal script that fetches through a local proxy so a revoked keybox cannot silently turn DEVICE / STRONG red.
+
 ## Two ways to install
 
 ### Way A: Manual flash
@@ -169,7 +188,9 @@ The script checks the model, backs up boot, pushes the modules, loads the KPMs, 
 ├─ docs/
 │  ├─ AGENT-OPERATIONS.md
 │  ├─ normal-result.png
-│  └─ sukisu-manager.png
+│  ├─ sukisu-manager.png
+│  ├─ play-store-certified.png
+│  └─ play-integrity-strong.jpg
 ├─ modules/
 │  ├─ selinux_MAF_fork.kpm
 │  ├─ fgetpriority.kpm

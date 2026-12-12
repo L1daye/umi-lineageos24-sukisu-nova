@@ -31,6 +31,25 @@ Result        春秋 Native Check 4.6.6 -> Normal
 
 测试结果：`Normal`，异常检测项 0。
 
+## 完整性验证
+
+同一套环境下 Play Integrity 也全部通过，Play 商店的「Play 保护机制认证」显示**设备已通过认证**：
+
+| Play 保护机制认证 | Play Integrity API Checker |
+|---|---|
+| ![Play 商店显示设备已通过认证](docs/play-store-certified.png) | ![BASIC / DEVICE / STRONG 三项全部通过](docs/play-integrity-strong.jpg) |
+
+```text
+MEETS_BASIC_INTEGRITY    ✅
+MEETS_DEVICE_INTEGRITY   ✅
+MEETS_STRONG_INTEGRITY   ✅
+Play 保护机制认证        设备已通过认证
+```
+
+这一项不是春秋检测的一部分，但它是同一套隐藏方案（SukiSU Nova + KernelPatch KPM + SUSFS + keybox 伪装）在 Google 侧的旁证：设备没有被判定为未认证或环境异常。
+
+> 截图环境另装了 LiteGapps（GMS / GSF / Play 商店）和 Play Integrity API Checker；keybox 由 AlwaysStrongFork 提供，并配了走本地代理的自动续期脚本，避免 keybox 被吊销后 DEVICE / STRONG 掉红。
+
 ## 两种操作方式
 
 ### 方式 A：用户手动刷入
@@ -180,7 +199,9 @@ pwsh -File scripts/agent-install.ps1 -Serial <设备序列号> -BootImage <boot_
 ├─ docs/
 │  ├─ AGENT-OPERATIONS.md
 │  ├─ normal-result.png
-│  └─ sukisu-manager.png
+│  ├─ sukisu-manager.png
+│  ├─ play-store-certified.png
+│  └─ play-integrity-strong.jpg
 ├─ modules/
 │  ├─ selinux_MAF_fork.kpm
 │  ├─ fgetpriority.kpm
