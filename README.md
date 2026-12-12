@@ -1,10 +1,12 @@
-﻿# umi-lineageos24-sukisu-nova-first
+# umi-lineageos24-sukisu-nova-first
 
 **让 Xiaomi Mi 10（umi）+ LineageOS 24（Android 17）+ SukiSU Nova 在春秋 Native Check 4.6.6 里显示 `Normal`。**
 
 这是一个**设备/ROM/SukiSU 组合专用**的归档仓库：包含可复现的 KernelPatch boot、两个定制 KPM、干净 SELinux policy 和开机加载脚本。不是通用 Magisk 模块，不要直接装到别的机型。
 
-![春秋 Native Check 4.6.6 Normal](docs/normal-result.png)
+| 春秋 Native Check 4.6.6 | SukiSU Nova 管理器 |
+|---|---|
+| ![春秋 Native Check 4.6.6 Normal](docs/normal-result.png) | ![SukiSU Nova 管理器](docs/sukisu-manager.png) |
 
 ```text
 Device        Xiaomi Mi 10 (umi)
@@ -173,7 +175,8 @@ pwsh -File scripts/agent-install.ps1 -Serial <设备序列号> -BootImage <boot_
 │  └─ SHA256SUMS.txt
 ├─ docs/
 │  ├─ AGENT-OPERATIONS.md
-│  └─ normal-result.png
+│  ├─ normal-result.png
+│  └─ sukisu-manager.png
 ├─ modules/
 │  ├─ selinux_MAF_fork.kpm
 │  ├─ fgetpriority.kpm
