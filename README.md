@@ -167,6 +167,10 @@ pwsh -File scripts/agent-install.ps1 -Serial <设备序列号> -BootImage <boot_
 .
 ├─ README.md
 ├─ AGENTS.md
+├─ GITHUB_PUBLISH.md
+├─ RELEASE_CHECKLIST.md
+├─ release/
+│  └─ SHA256SUMS.txt
 ├─ docs/
 │  ├─ AGENT-OPERATIONS.md
 │  └─ normal-result.png
