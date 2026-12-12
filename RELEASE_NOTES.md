@@ -1,4 +1,4 @@
-# Release v1.0.0 — umi-lineage24-stealth
+﻿# Release v1.0.0 — umi-lineageos24-sukisu-nova-first
 
 首个归档版本：Xiaomi Mi 10（umi）+ LineageOS 24 / Android 17 + SukiSU Nova，在春秋 Native Check 4.6.6 达到 `Normal`。
 
@@ -6,7 +6,7 @@
 
 - `boot_kp_sukisu2.img`：SukiSU 分支 KernelPatch `kpimg` patch 后的 boot
 - `boot_stable_20261212.img`：KernelPatch 前稳定 boot（回滚用）
-- `umi-lineage24-stealth-modules-v1.0.0.zip`：
+- `umi-lineageos24-sukisu-nova-first-modules-v1.0.0.zip`：
   - `selinux_MAF_fork.kpm`
   - `fgetpriority.kpm`
   - `clean_policy.bin`

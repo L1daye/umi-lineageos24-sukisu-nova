@@ -1,4 +1,4 @@
-# umi-lineage24-stealth
+﻿# umi-lineageos24-sukisu-nova-first
 
 **让 Xiaomi Mi 10（umi）+ LineageOS 24（Android 17）+ SukiSU Nova 在春秋 Native Check 4.6.6 里显示 `Normal`。**
 
@@ -38,7 +38,7 @@ Result        春秋 Native Check 4.6.6 -> Normal
 - 已解锁 bootloader 的 Mi 10（`umi`）
 - LineageOS 24 / Android 17
 - SukiSU Nova 已安装并能 `adb root`
-- 能从 release 下载 `boot_kp_sukisu2.img`、`boot_stable_20261212.img` 和 `umi-lineage24-stealth-modules-v1.0.0.zip`
+- 能从 release 下载 `boot_kp_sukisu2.img`、`boot_stable_20261212.img` 和 `umi-lineageos24-sukisu-nova-first-modules-v1.0.0.zip`
 
 **1. 备份当前 boot（必须先做）**
 

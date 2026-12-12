@@ -1,6 +1,6 @@
-# GitHub publish
+﻿# GitHub publish
 
-推荐仓库名：**`umi-lineage24-stealth`**
+推荐仓库名：**`umi-lineageos24-sukisu-nova-first`**
 
 备选：
 
@@ -21,13 +21,13 @@ gh auth login
 在仓库根目录：
 
 ```bash
-gh repo create umi-lineage24-stealth --public --source=. --remote=origin --push
+gh repo create umi-lineageos24-sukisu-nova-first --public --source=. --remote=origin --push
 ```
 
 如果已经手动创建了空仓库：
 
 ```bash
-git remote add origin https://github.com/<OWNER>/umi-lineage24-stealth.git
+git remote add origin https://github.com/<OWNER>/umi-lineageos24-sukisu-nova-first.git
 git branch -M main
 git push -u origin main
 ```
@@ -36,11 +36,11 @@ git push -u origin main
 
 ```bash
 gh release create v1.0.0 \
-  release/umi-lineage24-stealth-modules-v1.0.0.zip \
+  release/umi-lineageos24-sukisu-nova-first-modules-v1.0.0.zip \
   release/boot_kp_sukisu2.img \
   release/boot_stable_20261212.img \
   release/SHA256SUMS.txt \
-  --title "umi-lineage24-stealth v1.0.0" \
+  --title "umi-lineageos24-sukisu-nova-first v1.0.0" \
   --notes-file RELEASE_NOTES.md
 ```
 
@@ -55,7 +55,7 @@ gh release view v1.0.0
 确认 assets 有：
 
 ```text
-umi-lineage24-stealth-modules-v1.0.0.zip
+umi-lineageos24-sukisu-nova-first-modules-v1.0.0.zip
 boot_kp_sukisu2.img
 boot_stable_20261212.img
 SHA256SUMS.txt
