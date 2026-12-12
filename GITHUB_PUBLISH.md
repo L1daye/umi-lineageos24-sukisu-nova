@@ -1,12 +1,12 @@
-﻿# GitHub publish
+# GitHub publish
 
 推荐仓库名：**`umi-lineageos24-sukisu-nova-first`**
 
 备选：
 
-- `umi-normal-env`
-- `umi-sukisu-normal`
-- `lineage24-umi-stealth`
+- `umi-lineageos24-sukisu-nova`
+- `umi-lineageos24-sukisu-nova-archive`
+- `umi-los24-sukisu-nova-first`
 
 ## 1. 登录
 
