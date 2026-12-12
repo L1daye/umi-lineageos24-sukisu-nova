@@ -39,6 +39,7 @@ gh release create v1.0.0 \
   release/umi-lineageos24-sukisu-nova-first-modules-v1.0.0.zip \
   release/boot_kp_sukisu2.img \
   release/boot_stable_20261212.img \
+  release/Image-umi-lineageos24-sukisu-nova-first \
   release/SHA256SUMS.txt \
   --title "umi-lineageos24-sukisu-nova-first v1.0.0" \
   --notes-file RELEASE_NOTES.md

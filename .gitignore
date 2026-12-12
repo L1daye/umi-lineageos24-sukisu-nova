@@ -2,6 +2,7 @@
 boot/*.img
 release/*.zip
 release/*.img
+release/Image*
 backup/
 *.o
 *.d

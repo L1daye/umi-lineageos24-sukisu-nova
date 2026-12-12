@@ -1,0 +1,213 @@
+# umi-lineageos24-sukisu-nova-first
+
+**Make a Xiaomi Mi 10 (umi) on LineageOS 24 / Android 17 with SukiSU Nova show `Normal` in 春秋 Native Check 4.6.6.**
+
+This is a device/ROM/SukiSU-specific archive: it contains a reproducible KernelPatch boot image, two custom KPMs, a clean SELinux policy, and a boot-time loader. It is not a universal Magisk module; do not flash it to another device.
+
+| 春秋 Native Check 4.6.6 | SukiSU Nova Manager |
+|---|---|
+| ![春秋 Native Check 4.6.6 Normal](docs/normal-result.png) | ![SukiSU Nova Manager](docs/sukisu-manager.png) |
+
+```text
+Device        Xiaomi Mi 10 (umi)
+ROM           LineageOS 24.0 / Android 17
+Kernel        4.19.325-cip136-st20-perf-g6b34d2476532
+Root          SukiSU Nova v3.0.0 (35000-6)
+KPM           KernelPatch main-branch kpimg, supported
+Result        春秋 Native Check 4.6.6 -> Normal
+              No high-risk Root / Hook / ROM / key anomaly
+```
+
+## What it solves
+
+- `设备取得ROOT权限/异常模块` (root / abnormal module): clean-policy redirect through the custom `selinux_MAF_fork` KPM.
+- `检测SELinux Policy时发现可疑问题` (suspicious SELinux policy): uses a policy captured from the stock LineageOS boot and filters `magisk / ksu / xposed / u:r:su / adbroot` contexts.
+- `隐藏应用列表生效 (2)` (hidden app list): a custom `fgetpriority` KPM returns `ESRCH` only for the UIDs hidden by HMA, avoiding the `找到了Fgetpriority` probe.
+- `seccomp过滤已开启` (seccomp filtering): this solution does not use a UID/seccomp module, so that detection stays clean.
+
+## Two ways to install
+
+### Way A: Manual flash
+
+Use this if you can operate adb/fastboot yourself. Run all commands from the repository root.
+
+**0. Requirements**
+
+- Unlocked bootloader on Mi 10 (`umi`)
+- LineageOS 24 / Android 17
+- SukiSU Nova installed and `adb root` working
+- The release files `boot_kp_sukisu2.img`, `boot_stable_20261212.img`, and `umi-lineageos24-sukisu-nova-first-modules-v1.0.0.zip`
+
+**1. Back up the current boot (required)**
+
+```bash
+adb root
+adb shell "dd if=/dev/block/by-name/boot of=/data/local/tmp/boot-backup.img bs=4096"
+adb pull /data/local/tmp/boot-backup.img ./boot-backup.img
+```
+
+Check `ksud`:
+
+```bash
+adb shell "/data/adb/ksud --version || /data/adb/ksud -V"
+```
+
+**2. Flash the KernelPatch boot**
+
+With fastboot:
+
+```bash
+adb reboot bootloader
+fastboot flash boot boot_kp_sukisu2.img
+fastboot reboot
+```
+
+Without fastboot:
+
+```bash
+adb root
+adb push boot_kp_sukisu2.img /data/local/tmp/boot_kp_sukisu2.img
+adb shell "dd if=/data/local/tmp/boot_kp_sukisu2.img of=/dev/block/by-name/boot bs=4096 && sync && reboot"
+```
+
+After reboot:
+
+```bash
+adb wait-for-device
+adb root
+adb shell "/data/adb/ksud extension list | grep kpm"
+# expected: [AVAILABLE] kpm
+```
+
+**3. Install the modules**
+
+Unzip the modules archive, then:
+
+```bash
+adb root
+adb shell "mkdir -p /data/adb/kpm"
+adb push modules/selinux_MAF_fork.kpm /data/adb/kpm/
+adb push modules/fgetpriority.kpm /data/adb/kpm/
+adb push modules/clean_policy.bin /data/adb/clean_policy.bin
+adb push modules/zz_kpm_load.sh /data/adb/service.d/zz_kpm_load.sh
+adb shell "chmod 644 /data/adb/clean_policy.bin /data/adb/kpm/*.kpm; chmod 755 /data/adb/service.d/zz_kpm_load.sh"
+adb shell "/data/adb/ksud kpm load /data/adb/kpm/selinux_MAF_fork.kpm"
+adb shell "/data/adb/ksud kpm load /data/adb/kpm/fgetpriority.kpm"
+adb shell "/data/adb/ksud kpm list"
+# expected: selinux_MAF_fork and fgetpriority
+```
+
+**4. Verify**
+
+Reboot once so `zz_kpm_load.sh` runs:
+
+```bash
+adb reboot
+```
+
+Open 春秋 4.6.6 and scan. Expected:
+
+```text
+Normal
+No high-risk Root / Hook / ROM / key anomaly
+```
+
+**5. Roll back**
+
+Flash `boot_stable_20261212.img` (the pre-KernelPatch stable boot):
+
+```bash
+adb reboot bootloader
+fastboot flash boot boot_stable_20261212.img
+fastboot reboot
+```
+
+Or use the same `dd` method as step 2. Optionally remove:
+
+```bash
+adb root
+adb shell "rm -f /data/adb/service.d/zz_kpm_load.sh /data/adb/kpm/selinux_MAF_fork.kpm /data/adb/kpm/fgetpriority.kpm /data/adb/clean_policy.bin"
+```
+
+### Way B: Let an Agent do it
+
+Give the repository and release assets to an agent that can run adb/fastboot. Tell it to read:
+
+- [AGENTS.md](AGENTS.md) — agent entry point and safety boundary
+- [docs/AGENT-OPERATIONS.md](docs/AGENT-OPERATIONS.md) — full commands, checkpoints, and failure handling
+
+Short prompt:
+
+```text
+Read AGENTS.md and docs/AGENT-OPERATIONS.md in this repository.
+Confirm the device is Xiaomi Mi 10 / umi / LineageOS 24 / Android 17, then back up boot.
+Flash boot_kp_sukisu2.img, install the two KPMs and clean_policy.bin,
+verify that /data/adb/ksud kpm list contains both selinux_MAF_fork and fgetpriority,
+then open 春秋 4.6.6 and only report success after seeing Normal.
+```
+
+Agent script:
+
+```powershell
+pwsh -File scripts/agent-install.ps1 -Serial <serial> -BootImage <path-to-boot_kp_sukisu2.img>
+```
+
+The script checks the model, backs up boot, pushes the modules, loads the KPMs, and prints a basic verification. You still need to confirm the serial is your device.
+
+## Files
+
+```text
+.
+├─ README.md
+├─ README.en.md
+├─ KERNEL.md
+├─ AGENTS.md
+├─ GITHUB_PUBLISH.md
+├─ RELEASE_CHECKLIST.md
+├─ release/
+│  └─ SHA256SUMS.txt
+├─ docs/
+│  ├─ AGENT-OPERATIONS.md
+│  ├─ normal-result.png
+│  └─ sukisu-manager.png
+├─ modules/
+│  ├─ selinux_MAF_fork.kpm
+│  ├─ fgetpriority.kpm
+│  ├─ clean_policy.bin
+│  └─ zz_kpm_load.sh
+├─ boot/
+│  ├─ README.md
+│  ├─ boot_kp_sukisu2.img
+│  └─ boot_stable_20261212.img
+├─ src/
+│  ├─ selinux_maf_fork/
+│  └─ fgetpriority/
+└─ scripts/
+   ├─ agent-install.ps1
+   └─ verify.ps1
+```
+
+## How it works / limitations
+
+**Boot layer:** `boot_kp_sukisu2.img` is the stable boot patched with the SukiSU main-branch `kpimg`. The KPM extension only changes from `NOT_SUPPORTED` to `[AVAILABLE]` with that build. Do not substitute the generic bmax121 `kpimg`; it lacks the SukiSU KPM supercall.
+
+**SELinux layer:** `clean_policy.bin` is captured from the stock LineageOS boot before SukiSU policy is loaded. `selinux_MAF_fork.kpm` uses it for policydb redirect and filters `u:r:su`, `adbroot`, `ksu`, and `xposed` accesses.
+
+**Hidden-app layer:** `fgetpriority.kpm` only filters the UID list currently hidden by HMA. If apps are reinstalled, the HMA hidden list changes, or a system update changes UIDs, regenerate the KPM; edit `fgp_should_swap()` in `src/fgetpriority/fgetpriority.c`.
+
+Limitations:
+
+- Tested only on `umi` / LineageOS 24.0 / Android 17 / 4.19.325 kernel.
+- The boot image is device-specific; never flash it to another model.
+- Requires SukiSU Nova KPM support.
+- If HMA configuration changes, `隐藏应用列表生效 (2)` may return; rebuild `fgetpriority.kpm`.
+- Keep `boot-backup.img` until `Normal` is confirmed.
+
+## Credits and license
+
+- `selinux_MAF_fork`: based on `741afb7/selinux_maf_fork` v1.1.9.1, GPL-2.0; local changes for clean policy and ksu/xposed/su/adbroot filtering.
+- `fgetpriority-kpm`: based on `diabellzee/fgetpriority-kpm` 0.0.4 (upstream `aerath-stuff/fgetpriority`), GPL-2.0-only.
+- KernelPatch: SukiSU branch `kpimg`; SukiSU Nova belongs to its authors.
+- LineageOS / Android are trademarks of their respective owners. This project is not affiliated with Xiaomi, LineageOS, or SukiSU.
+
+See `LICENSE`, `LICENSE.selinux_MAF_fork`, and `LICENSE.fgetpriority`.
