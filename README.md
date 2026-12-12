@@ -1,0 +1,213 @@
+# umi-lineage24-stealth
+
+**让 Xiaomi Mi 10（umi）+ LineageOS 24（Android 17）+ SukiSU Nova 在春秋 Native Check 4.6.6 里显示 `Normal`。**
+
+这是一个**设备/ROM/SukiSU 组合专用**的归档仓库：包含可复现的 KernelPatch boot、两个定制 KPM、干净 SELinux policy 和开机加载脚本。不是通用 Magisk 模块，不要直接装到别的机型。
+
+![春秋 Native Check 4.6.6 Normal](docs/normal-result.png)
+
+```text
+Device        Xiaomi Mi 10 (umi)
+ROM           LineageOS 24.0 / Android 17
+Kernel        4.19.325-cip136-st20-perf-g6b34d2476532
+Root          SukiSU Nova v3.0.0 (35000-6)
+KPM           KernelPatch main-branch kpimg, supported
+Result        春秋 Native Check 4.6.6 -> Normal
+              未发现高风险 Root / Hook / ROM / 密钥异常
+```
+
+## 这是什么
+
+这套方案解决四类会被 4.6.6 命中的痕迹：
+
+- `设备取得ROOT权限/异常模块`：通过 SukiSU Nova + KernelPatch KPM 环境，配合定制 `selinux_MAF_fork` 的 clean policy 重定向隐藏。
+- `检测SELinux Policy时发现可疑问题`：使用从原厂 LineageOS stock boot 提取的干净 `policy`，过滤 `magisk / ksu / xposed / u:r:su / adbroot` 相关上下文。
+- `隐藏应用列表生效 (2)`：定制 `fgetpriority` KPM，只对 HMA 隐藏列表里的一组 UID 返回 `ESRCH`，避免触发 `找到了Fgetpriority`。
+- `seccomp过滤已开启`：不使用 UID 模块，改走上面的定向 fgetpriority 方案，所以不会引入这一项。
+
+测试结果：`Normal`，异常检测项 0。
+
+## 两种操作方式
+
+### 方式 A：用户手动刷入
+
+适合能自己操作 adb/fastboot 的用户。所有命令都在仓库根目录执行。
+
+**0. 准备**
+
+- 已解锁 bootloader 的 Mi 10（`umi`）
+- LineageOS 24 / Android 17
+- SukiSU Nova 已安装并能 `adb root`
+- 能从 release 下载 `boot_kp_sukisu2.img`、`boot_stable_20261212.img` 和 `umi-lineage24-stealth-modules-v1.0.0.zip`
+
+**1. 备份当前 boot（必须先做）**
+
+```bash
+adb root
+adb shell "dd if=/dev/block/by-name/boot of=/data/local/tmp/boot-backup.img bs=4096"
+adb pull /data/local/tmp/boot-backup.img ./boot-backup.img
+```
+
+确认设备里有 `ksud`：
+
+```bash
+adb shell "/data/adb/ksud --version || /data/adb/ksud -V"
+```
+
+**2. 刷入 KernelPatch boot**
+
+有 fastboot 时：
+
+```bash
+adb reboot bootloader
+fastboot flash boot boot_kp_sukisu2.img
+fastboot reboot
+```
+
+没有 fastboot 时，用 SukiSU/root shell：
+
+```bash
+adb root
+adb push boot_kp_sukisu2.img /data/local/tmp/boot_kp_sukisu2.img
+adb shell "dd if=/data/local/tmp/boot_kp_sukisu2.img of=/dev/block/by-name/boot bs=4096 && sync && reboot"
+```
+
+重启后确认：
+
+```bash
+adb wait-for-device
+adb root
+adb shell "/data/adb/ksud extension list | grep kpm"
+# 期望包含：[AVAILABLE] kpm
+```
+
+**3. 安装模块**
+
+解压 release 里的 modules zip，然后：
+
+```bash
+adb root
+adb shell "mkdir -p /data/adb/kpm"
+adb push modules/selinux_MAF_fork.kpm /data/adb/kpm/
+adb push modules/fgetpriority.kpm /data/adb/kpm/
+adb push modules/clean_policy.bin /data/adb/clean_policy.bin
+adb push modules/zz_kpm_load.sh /data/adb/service.d/zz_kpm_load.sh
+adb shell "chmod 644 /data/adb/clean_policy.bin /data/adb/kpm/*.kpm; chmod 755 /data/adb/service.d/zz_kpm_load.sh"
+```
+
+加载：
+
+```bash
+adb shell "/data/adb/ksud kpm load /data/adb/kpm/selinux_MAF_fork.kpm"
+adb shell "/data/adb/ksud kpm load /data/adb/kpm/fgetpriority.kpm"
+adb shell "/data/adb/ksud kpm list"
+# 期望两行：selinux_MAF_fork / fgetpriority
+```
+
+**4. 验证**
+
+重启一次，让 `zz_kpm_load.sh` 自动加载：
+
+```bash
+adb reboot
+```
+
+打开春秋 4.6.6，点扫描，期望：
+
+```text
+Normal
+未发现高风险 Root / Hook / ROM / 密钥异常
+```
+
+**5. 回滚**
+
+刷回 `boot_stable_20261212.img`（这是 KernelPatch 前的稳定 boot）：
+
+```bash
+adb reboot bootloader
+fastboot flash boot boot_stable_20261212.img
+fastboot reboot
+```
+
+如果不用 fastboot，按第 2 步的 `dd` 方式刷回。必要时删除：
+
+```bash
+adb root
+adb shell "rm -f /data/adb/service.d/zz_kpm_load.sh /data/adb/kpm/selinux_MAF_fork.kpm /data/adb/kpm/fgetpriority.kpm /data/adb/clean_policy.bin"
+```
+
+### 方式 B：交给 Agent 操作
+
+把仓库和 release 资产交给一个能执行 adb/fastboot 的 Agent，并要求它先读：
+
+- [AGENTS.md](AGENTS.md) — Agent 的入口与安全边界
+- [docs/AGENT-OPERATIONS.md](docs/AGENT-OPERATIONS.md) — 完整命令、检查点和失败处理
+
+最短提示词：
+
+```text
+读取这个仓库的 AGENTS.md 和 docs/AGENT-OPERATIONS.md。
+先确认设备是 Xiaomi Mi 10 / umi / LineageOS 24 / Android 17，并备份 boot。
+按文档刷入 boot_kp_sukisu2.img，安装两个 KPM 和 clean_policy.bin，
+验证 /data/adb/ksud kpm list 同时包含 selinux_MAF_fork 和 fgetpriority，
+最后打开春秋 4.6.6 扫描，只有看到 Normal 才算完成。
+```
+
+Agent 也可以用仓库脚本：
+
+```powershell
+pwsh -File scripts/agent-install.ps1 -Serial <设备序列号> -BootImage <boot_kp_sukisu2.img 路径>
+```
+
+脚本会做设备型号检查、boot 备份、模块推送、KPM 加载和基本验证；它不会替你确认“这是不是你的设备”，执行前请确认序列号。
+
+## 文件结构
+
+```text
+.
+├─ README.md
+├─ AGENTS.md
+├─ docs/
+│  ├─ AGENT-OPERATIONS.md
+│  └─ normal-result.png
+├─ modules/
+│  ├─ selinux_MAF_fork.kpm
+│  ├─ fgetpriority.kpm
+│  ├─ clean_policy.bin
+│  └─ zz_kpm_load.sh
+├─ boot/
+│  ├─ README.md
+│  ├─ boot_kp_sukisu2.img       # release asset，不放进 git（>100MB）
+│  └─ boot_stable_20261212.img  # 回滚 boot，release asset
+├─ src/
+│  ├─ selinux_maf_fork/
+│  └─ fgetpriority/
+└─ scripts/
+   ├─ agent-install.ps1
+   └─ verify.ps1
+```
+
+## 原理与限制
+
+**boot 层**：`boot_kp_sukisu2.img` 是稳定 boot 用 SukiSU main 分支的 `kpimg` patch 后的镜像，KernelPatch 的 KPM 扩展才会从 `NOT_SUPPORTED` 变为 `[AVAILABLE]`。不要用 bmax121 的通用 `kpimg` 替代，那个版本没有 SukiSU 的 KPM supercall。
+
+**SELinux 层**：`clean_policy.bin` 来自原厂 LineageOS stock boot（未加载 SukiSU policy 时）的 `/sys/fs/selinux/policy`。`selinux_MAF_fork.kpm` 用它做 policydb redirect，并对 `u:r:su`、`adbroot`、`ksu`、`xposed` 的访问返回干净 policy 的 EINVAL。
+
+**隐藏应用层**：`fgetpriority.kpm` 只对 HMA 当前隐藏列表里的 UID 生效。当前硬编码 UID 集合对应本机 HMA 配置（SukiSU Nova、InxLocker、HMA-OSS、InstallerX、Vector、FuseHide 及 LineageOS 系统应用等）。如果重装应用、改 HMA 隐藏列表或系统升级导致 UID 变化，需要重新生成 KPM；`src/fgetpriority/fgetpriority.c` 的 `fgp_should_swap()` 就是 UID 列表。
+
+**限制**：
+
+- 仅测试于 `umi` / LineageOS 24.0 / Android 17 / 4.19.325 内核。
+- boot 镜像是设备专用，不要跨机型。
+- 依赖 SukiSU Nova 的 KPM 支持；普通 Magisk/KernelSU 版本可能不工作。
+- 如果 HMA 配置变化，`隐藏应用列表生效 (2)` 可能回来，按上文重新生成 `fgetpriority.kpm`。
+- 不要在执行前删除 `boot-backup.img`；这是你的回滚点。
+
+## 来源与许可
+
+- `selinux_MAF_fork`：基于 `741afb7/selinux_maf_fork` v1.1.9.1，按其 GPL-2.0 许可分发；本仓库包含为 clean policy / ksu / xposed / su / adbroot 过滤做的本地修改。
+- `fgetpriority-kpm`：基于 `diabellzee/fgetpriority-kpm` 0.0.4（上游 `aerath-stuff/fgetpriority`），GPL-2.0-only。
+- KernelPatch：SukiSU 分支 `kpimg`；SukiSU Nova 版权归其作者。
+- LineageOS / Android 是各自权利人商标；本项目与小米、LineageOS、SukiSU 官方无隶属关系。
+
+完整许可文本见 `LICENSE`、`LICENSE.selinux_MAF_fork`、`LICENSE.fgetpriority`。

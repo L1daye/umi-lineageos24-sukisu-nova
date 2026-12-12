@@ -1,0 +1,10 @@
+# Keep release assets and build outputs out of git.
+boot/*.img
+release/*.zip
+release/*.img
+backup/
+*.o
+*.d
+*.kpm.tmp
+.DS_Store
+Thumbs.db
