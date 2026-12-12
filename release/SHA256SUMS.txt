@@ -1,3 +1,3 @@
-2617a288143eda047480bb92d4a396b93f97a6d64d0b43338184d6b23d1417ee  umi-lineageos24-sukisu-nova-first-modules-v1.0.0.zip
+c63124112cabf3d93ae3d8b50a151b704eda069f10abfd69263099c91dc45f80  umi-lineageos24-sukisu-nova-first-modules-v1.0.0.zip
 06194ebb1ea901fa3696392c59d1af62a59f42224b6336c838e0f8cafc3af820  boot_kp_sukisu2.img
 7d980f5170317ff0a3835e0f344a967b6af286af92e41ed3a4a7615000d7e533  boot_stable_20261212.img
