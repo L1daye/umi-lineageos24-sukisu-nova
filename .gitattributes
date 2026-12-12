@@ -1,0 +1,16 @@
+# Shell scripts and device-side files must stay LF; CRLF breaks /system/bin/sh.
+*.sh   text eol=lf
+*.prop text eol=lf
+*.rule text eol=lf
+
+# PowerShell and Markdown follow the platform default.
+*.ps1  text
+*.md   text
+
+# Binary artifacts
+*.png  binary
+*.jpg  binary
+*.kpm  binary
+*.bin  binary
+*.img  binary
+*.zip  binary

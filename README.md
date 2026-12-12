@@ -50,6 +50,34 @@ Play 保护机制认证        设备已通过认证
 
 > 截图环境另装了 LiteGapps（GMS / GSF / Play 商店）和 Play Integrity API Checker；keybox 由 AlwaysStrongFork 提供，并配了走本地代理的自动续期脚本，避免 keybox 被吊销后 DEVICE / STRONG 掉红。
 
+### keybox 失效时怎么办
+
+Play Integrity 的 DEVICE / STRONG 靠 keybox 签发证明链。keybox 一旦被 Google 吊销，表现是 BASIC 仍绿、DEVICE 和 STRONG 变红，AlwaysStrongFork 里显示 `Keybox invalid; device verdict unknown`。这套环境上有两个坑，仓库里的 [`tools/keybox-autorenew`](tools/keybox-autorenew/) 就是为它们准备的：
+
+1. **水印破坏解析**：keybox 发行方会在 `</Certificate>` 和 `<Certificate>` 之间插一行裸文本（例如 `ZXZva2Vycg`）。TrickyStore 的 `keybox_validate.awk` 只接受标签和 PEM，遇到裸文本直接判 `incomplete`，整个 keybox 被拒。
+2. **直连拉不到新 keybox**：模块自带的 `auto_repair` 直连 `https://evoker.qzz.io/key`，在只有代理能出网的环境里必然超时，`repair_status` 停在 `no-complete-local-copy`，坏了就再也修不回来。
+
+脚本的做法是走本地代理拉取 → base64 解码 → 逐行剥离 PEM 之外的裸文本 → 用模块自带校验器验完整性 → `keybox_manage.sh install ... custom` 原子替换并刷新 `keybox.xml.good` → 通知 TEESimulator 重载。
+
+```powershell
+cd tools/keybox-autorenew
+.\install.ps1 -Action install     # 部署到 /data/adb/service.d 并立即跑一次
+.\install.ps1 -Action check       # 看当前 keybox 与代理状态
+.\install.ps1 -Action once        # 立刻刷新
+.\install.ps1 -Action logs        # 续期日志
+```
+
+部署后开机 90 秒起常驻，每 6 小时刷新一次。同时把模块配置改成 `custom_keybox=1`、`auto_keybox=0`，关掉那条注定失败的直连拉取，改由脚本接管。回滚只要把 `keybox.xml.prev` 覆盖回 `keybox.xml`。
+
+判断新 keybox 是否被吊销（PC 侧，不依赖 checker 应用）：
+
+```powershell
+$j = Invoke-RestMethod 'https://android.googleapis.com/attestation/status'
+# 用 openssl 取 keybox 里每张证书的 serial，再查 $j.entries['<serial>']
+```
+
+细节与排障见 [tools/keybox-autorenew/README.md](tools/keybox-autorenew/README.md)。
+
 ## 两种操作方式
 
 ### 方式 A：用户手动刷入
@@ -214,6 +242,11 @@ pwsh -File scripts/agent-install.ps1 -Serial <设备序列号> -BootImage <boot_
 ├─ src/
 │  ├─ selinux_maf_fork/
 │  └─ fgetpriority/
+├─ tools/
+│  └─ keybox-autorenew/
+│     ├─ keybox-autorenew.sh
+│     ├─ install.ps1
+│     └─ README.md
 └─ scripts/
    ├─ agent-install.ps1
    └─ verify.ps1

@@ -44,6 +44,34 @@ This is not part of the 春秋 scan. It is a Google-side cross-check that the sa
 
 > The screenshot environment additionally runs LiteGapps (GMS / GSF / Play Store) and Play Integrity API Checker. The keybox comes from AlwaysStrongFork, with an auto-renewal script that fetches through a local proxy so a revoked keybox cannot silently turn DEVICE / STRONG red.
 
+### When the keybox dies
+
+Play Integrity's DEVICE / STRONG verdicts are signed by a keybox. Once Google revokes it, BASIC stays green while DEVICE and STRONG turn red, and AlwaysStrongFork reports `Keybox invalid; device verdict unknown`. Two traps exist on this setup, and [`tools/keybox-autorenew`](tools/keybox-autorenew/) exists for them:
+
+1. **A watermark breaks parsing.** The keybox distributor inserts a bare text line (for example `ZXZva2Vycg`) between `</Certificate>` and `<Certificate>`. TrickyStore's `keybox_validate.awk` accepts only tags and PEM blocks, so the bare text makes the whole keybox `incomplete` and it gets rejected.
+2. **Direct fetch never works.** The module's `auto_repair` connects straight to `https://evoker.qzz.io/key`, which times out in any environment where only the proxy has egress. `repair_status` sticks at `no-complete-local-copy`, so a broken keybox never recovers.
+
+The script fetches through the local proxy, base64-decodes, strips bare text outside PEM blocks, validates with the module's own checker, installs atomically via `keybox_manage.sh install ... custom` (which also refreshes `keybox.xml.good`), then notifies TEESimulator to reload.
+
+```powershell
+cd tools/keybox-autorenew
+.\install.ps1 -Action install     # deploy to /data/adb/service.d and run once
+.\install.ps1 -Action check       # keybox and proxy status
+.\install.ps1 -Action once        # refresh now
+.\install.ps1 -Action logs        # renewal log
+```
+
+After deployment it runs 90 seconds after boot and refreshes every 6 hours. It also sets `custom_keybox=1` and `auto_keybox=0`, disabling the doomed direct fetch and letting the script own the keybox. To roll back, copy `keybox.xml.prev` over `keybox.xml`.
+
+Check a keybox for revocation on the PC, without the checker app:
+
+```powershell
+$j = Invoke-RestMethod 'https://android.googleapis.com/attestation/status'
+# extract each certificate serial with openssl, then look up $j.entries['<serial>']
+```
+
+Details and troubleshooting: [tools/keybox-autorenew/README.md](tools/keybox-autorenew/README.md).
+
 ## Two ways to install
 
 ### Way A: Manual flash
@@ -203,6 +231,11 @@ The script checks the model, backs up boot, pushes the modules, loads the KPMs, 
 ├─ src/
 │  ├─ selinux_maf_fork/
 │  └─ fgetpriority/
+├─ tools/
+│  └─ keybox-autorenew/
+│     ├─ keybox-autorenew.sh
+│     ├─ install.ps1
+│     └─ README.md
 └─ scripts/
    ├─ agent-install.ps1
    └─ verify.ps1
