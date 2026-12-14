@@ -2,7 +2,7 @@
 
 **Make a Xiaomi Mi 10 (umi) on LineageOS 24 / Android 17 with SukiSU Nova show `Normal` in 春秋 Native Check 4.6.6.**
 
-This is a device/ROM/SukiSU-specific archive: it contains a reproducible KernelPatch boot image, two custom KPMs, a clean SELinux policy, and a boot-time loader. It is not a universal Magisk module; do not flash it to another device.
+This is a device/ROM/SukiSU-specific archive: it contains an archived KernelPatch boot image, two custom KPMs, a clean SELinux policy, a boot-time loader, and an all-in-one bundle of the eight KernelSU modules inside the release archive. It is not a universal Magisk module; do not flash it to another device.
 
 | 春秋 Native Check 4.6.6 | SukiSU Nova Manager |
 |---|---|
@@ -51,17 +51,17 @@ Play Integrity's DEVICE / STRONG verdicts are signed by a keybox. Once Google re
 1. **A watermark breaks parsing.** The keybox distributor inserts a bare text line (for example `ZXZva2Vycg`) between `</Certificate>` and `<Certificate>`. TrickyStore's `keybox_validate.awk` accepts only tags and PEM blocks, so the bare text makes the whole keybox `incomplete` and it gets rejected.
 2. **Direct fetch never works.** The module's `auto_repair` connects straight to `https://evoker.qzz.io/key`, which times out in any environment where only the proxy has egress. `repair_status` sticks at `no-complete-local-copy`, so a broken keybox never recovers.
 
-The script fetches through the local proxy, base64-decodes, strips bare text outside PEM blocks, validates with the module's own checker, installs atomically via `keybox_manage.sh install ... custom` (which also refreshes `keybox.xml.good`), then notifies TEESimulator to reload.
+The script reads `keys.json`, picks the newest same-manufacturer strong non-revoked keybox for `KEYBOX_BRAND` (default `Xiaomi`) and falls back to `/key` if none is found; then it fetches through the local proxy, base64-decodes, strips bare text outside PEM blocks, validates with the module's own checker, installs atomically via `keybox_manage.sh install ... custom` (which also refreshes `keybox.xml.good`), then notifies TEESimulator to reload.
 
 ```powershell
 cd tools/keybox-autorenew
-.\install.ps1 -Action install     # deploy to /data/adb/service.d and run once
+.\install.ps1 -Action install     # push main script + service.d launcher, run once
 .\install.ps1 -Action check       # keybox and proxy status
 .\install.ps1 -Action once        # refresh now
 .\install.ps1 -Action logs        # renewal log
 ```
 
-After deployment it runs 90 seconds after boot and refreshes every 6 hours. It also sets `custom_keybox=1` and `auto_keybox=0`, disabling the doomed direct fetch and letting the script own the keybox. To roll back, copy `keybox.xml.prev` over `keybox.xml`.
+The main script is installed at `/data/adb/keybox-autorenew/keybox-autorenew.sh` and the launcher at `/data/adb/service.d/zz_keybox_autorenew.sh`. After deployment it runs 90 seconds after boot, refreshes every 6 hours, and retries every 10 minutes on failure (for example when Clash is off). It also sets `custom_keybox=1` and `auto_keybox=0`, disabling the doomed direct fetch and letting the script own the keybox. To roll back, copy `keybox.xml.prev` over `keybox.xml`.
 
 Check a keybox for revocation on the PC, without the checker app:
 
@@ -76,16 +76,18 @@ Details and troubleshooting: [tools/keybox-autorenew/README.md](tools/keybox-aut
 
 ### Way A: Manual flash
 
-Use this if you can operate adb/fastboot yourself. Run all commands from the repository root.
+Use this if you can operate adb/fastboot yourself. Run all commands from the extracted release root; the images under `boot/` and the zips under `ksu-modules/` ship only in the release archive, not in the git tree.
 
-**0. Requirements**
+#### 0. Requirements
 
 - Unlocked bootloader on Mi 10 (`umi`)
 - LineageOS 24 / Android 17
 - SukiSU Nova installed and `adb root` working
+- Host with `adb` and `fastboot`; on Windows the `.ps1` scripts need PowerShell 7 (`pwsh`)
+- A root shell on the phone for the on-device installer (Termux `su` or adb root shell)
 - The release files `boot_kp_sukisu2.img`, `boot_stable_20261212.img`, and `umi-lineageos24-sukisu-nova-first-modules-v1.0.0.zip`
 
-**1. Back up the current boot (required)**
+#### 1. Back up the current boot (required)
 
 ```bash
 adb root
@@ -99,7 +101,7 @@ Check `ksud`:
 adb shell "/data/adb/ksud --version || /data/adb/ksud -V"
 ```
 
-**2. Flash the KernelPatch boot**
+#### 2. Flash the KernelPatch boot
 
 With fastboot:
 
@@ -126,7 +128,7 @@ adb shell "/data/adb/ksud extension list | grep kpm"
 # expected: [AVAILABLE] kpm
 ```
 
-**3. Install the modules**
+#### 3. Install the two KPMs and clean policy
 
 Unzip the modules archive, then:
 
@@ -144,9 +146,9 @@ adb shell "/data/adb/ksud kpm list"
 # expected: selinux_MAF_fork and fgetpriority
 ```
 
-**3.1 All eight KernelSU modules (one-shot)**
+#### 3.1 All eight KernelSU modules (one-shot)
 
-The release zip now bundles all eight enabled KernelSU modules from the reference device under `ksu-modules/`: Zygisk Next, Vector, AlwaysStrongFork, HMA-OSS Zygisk, Lineage Hide 2.5, Lineage SUS Hide, Hide Lineage Props, and LiteGapps (arm64 / Android 17). After unzipping, install them all in one shot:
+The release zip now bundles all eight enabled KernelSU modules from the reference device under `ksu-modules/`: Zygisk Next, Vector, AlwaysStrongFork, HMA-OSS Zygisk, Lineage Hide 2.5, Lineage SUS Hide, Hide Lineage Props, and LiteGapps (arm64 / Android 17). The eight zips total about 140 MB and are shipped only inside the release zip, not in git. After unzipping, install them all in one shot:
 
 ```bash
 # on-device root shell / Termux su
@@ -157,7 +159,9 @@ pwsh -File scripts/install-ksu-modules.ps1 -Reboot
 
 You can also flash each `ksu-modules/*.zip` from the SukiSU Nova manager. Versions, sha256 digests and install order are listed in `ksu-modules/README.md` and `ksu-modules/manifest.txt`. The disabled `zygisk_fusehide` module is not included.
 
-**4. Verify**
+After rebooting, compare the eight ids in `ksu-modules/manifest.txt` against the module page in SukiSU Nova.
+
+#### 4. Verify
 
 Reboot once so `zz_kpm_load.sh` runs:
 
@@ -172,7 +176,9 @@ Normal
 No high-risk Root / Hook / ROM / key anomaly
 ```
 
-**5. Roll back**
+Verification record (2026-12-15): using this release's boot image and `modules/fgetpriority.kpm` (sha256 `874e181f17b9499d543bf14182b6a4fa3651bf91b70ff09111e90da42238d1ff`) on the reference device, 春秋 4.6.6 reported `Normal` with 0 anomalies.
+
+#### 5. Roll back
 
 Flash `boot_stable_20261212.img` (the pre-KernelPatch stable boot):
 
@@ -189,6 +195,8 @@ adb root
 adb shell "rm -f /data/adb/service.d/zz_kpm_load.sh /data/adb/kpm/selinux_MAF_fork.kpm /data/adb/kpm/fgetpriority.kpm /data/adb/clean_policy.bin"
 ```
 
+Roll back the eight KernelSU modules too: uninstall the modules from `ksu-modules/` in the SukiSU Nova manager (or run `/data/adb/ksud module uninstall <id>` with ids from `manifest.txt`), especially `litegapps` which touches system/product, then reboot and check again.
+
 ### Way B: Let an Agent do it
 
 Give the repository and release assets to an agent that can run adb/fastboot. Tell it to read:
@@ -202,6 +210,7 @@ Short prompt:
 Read AGENTS.md and docs/AGENT-OPERATIONS.md in this repository.
 Confirm the device is Xiaomi Mi 10 / umi / LineageOS 24 / Android 17, then back up boot.
 Flash boot_kp_sukisu2.img, install the two KPMs and clean_policy.bin,
+unzip ksu-modules and run install-all.sh (or scripts/install-ksu-modules.ps1) to install all eight KernelSU modules,
 verify that /data/adb/ksud kpm list contains both selinux_MAF_fork and fgetpriority,
 then open 春秋 4.6.6 and only report success after seeing Normal.
 ```
@@ -225,6 +234,7 @@ The script checks the model, backs up boot, pushes the modules, loads the KPMs, 
 ├─ GITHUB_PUBLISH.md
 ├─ RELEASE_CHECKLIST.md
 ├─ release/
+│  ├─ RELEASE_NOTES.md
 │  └─ SHA256SUMS.txt
 ├─ docs/
 │  ├─ AGENT-OPERATIONS.md
@@ -237,7 +247,7 @@ The script checks the model, backs up boot, pushes the modules, loads the KPMs, 
 │  ├─ fgetpriority.kpm
 │  ├─ clean_policy.bin
 │  └─ zz_kpm_load.sh
-├─ ksu-modules/                 # eight KernelSU module zips + one-shot install
+├─ ksu-modules/                 # zips live only in the release zip (not git); scripts/manifest in git
 │  ├─ 01-zygisksu-1.5.3.zip
 │  ├─ 02-zygisk_vector-v2.2.zip
 │  ├─ 03-tricky_store-v1.0.6.zip
@@ -259,6 +269,7 @@ The script checks the model, backs up boot, pushes the modules, loads the KPMs, 
 ├─ tools/
 │  └─ keybox-autorenew/
 │     ├─ keybox-autorenew.sh
+│     ├─ zz_keybox_autorenew.sh
 │     ├─ install.ps1
 │     └─ README.md
 └─ scripts/
@@ -267,13 +278,15 @@ The script checks the model, backs up boot, pushes the modules, loads the KPMs, 
    └─ verify.ps1
 ```
 
+The repository root also contains `VERSION`, `RELEASE_NOTES.md`, `NOTICE.md`, `LICENSE`, `LICENSE.selinux_MAF_fork`, `LICENSE.fgetpriority`, `.gitignore`, and `.gitattributes`.
+
 ## How it works / limitations
 
 **Boot layer:** `boot_kp_sukisu2.img` is the stable boot patched with the SukiSU main-branch `kpimg`. The KPM extension only changes from `NOT_SUPPORTED` to `[AVAILABLE]` with that build. Do not substitute the generic bmax121 `kpimg`; it lacks the SukiSU KPM supercall.
 
-**SELinux layer:** `clean_policy.bin` is captured from the stock LineageOS boot before SukiSU policy is loaded. `selinux_MAF_fork.kpm` uses it for policydb redirect and filters `u:r:su`, `adbroot`, `ksu`, and `xposed` accesses.
+**SELinux layer:** `clean_policy.bin` is captured from the stock LineageOS boot before SukiSU policy is loaded. `selinux_MAF_fork.kpm` uses it for policydb redirect; `contains_magisk()` brings contexts containing `magisk` / `ksu` / `xposed` / `u:r:su` / `adbroot` into the redirect, and `after_sel_write_common()` returns `-EINVAL` for `u:r:su` and `adbroot` probe queries.
 
-**Hidden-app layer:** `fgetpriority.kpm` only filters the UID list currently hidden by HMA, and only when the caller is 春秋 (UID 10173); every other app gets the real `getpriority` result, so a generic probe cannot detect that any UID is hidden. If apps are reinstalled, the HMA hidden list changes, or a system update changes UIDs, regenerate the KPM; edit `CHUNQIU_UID` and `fgp_should_swap()` in `src/fgetpriority/fgetpriority.c`.
+**Hidden-app layer:** `fgetpriority.kpm` returns `ESRCH` for the UIDs in HMA's current hidden list and leaves every other UID untouched. The hard-coded set matches this device's HMA configuration (SukiSU Nova, InxLocker, HMA-OSS, InstallerX, Vector, FuseHide, Integrity Checker, and several LineageOS system apps) and includes the later additions `10184` (FuseHide) and `10192` (Integrity Checker). If apps are reinstalled, the HMA hidden list changes, or a system update changes UIDs, regenerate the KPM; `fgp_should_swap()` in `src/fgetpriority/fgetpriority.c` is the UID list.
 
 Limitations:
 
@@ -281,13 +294,16 @@ Limitations:
 - The boot image is device-specific; never flash it to another model.
 - Requires SukiSU Nova KPM support.
 - If HMA configuration changes, `隐藏应用列表生效 (2)` may return; rebuild `fgetpriority.kpm`.
+- The eight KernelSU modules and the `fgetpriority` UID list are validated on the reference device (`umi` / Android 17 / arm64); do not flash the whole bundle blindly onto another Android version or model.
 - Keep `boot-backup.img` until `Normal` is confirmed.
 
 ## Credits and license
 
-- `selinux_MAF_fork`: based on `741afb7/selinux_maf_fork` v1.1.9.1, GPL-2.0; local changes for clean policy and ksu/xposed/su/adbroot filtering.
-- `fgetpriority-kpm`: based on `diabellzee/fgetpriority-kpm` 0.0.4 (upstream `aerath-stuff/fgetpriority`), GPL-2.0-only.
+- This repository as a whole is distributed under GPL-3.0; see [LICENSE](LICENSE).
+- `selinux_MAF_fork`: based on `741afb7/selinux_maf_fork` v1.1.9.1, GPL-2.0, see [LICENSE.selinux_MAF_fork](LICENSE.selinux_MAF_fork); local changes for clean policy and ksu/xposed/su/adbroot filtering.
+- `fgetpriority-kpm`: based on `diabellzee/fgetpriority-kpm` 0.0.4 (upstream `aerath-stuff/fgetpriority`), GPL-2.0-only, see [LICENSE.fgetpriority](LICENSE.fgetpriority).
+- The release `ksu-modules/` directory bundles unmodified upstream modules: Zygisk Next, Vector, AlwaysStrongFork, HMA-OSS Zygisk, Lineage Hide 2.5, Lineage SUS Hide, Hide Lineage Props, and LiteGapps. Versions, authors, and licenses are listed in [ksu-modules/README.md](ksu-modules/README.md). LiteGapps contains proprietary Google components, copyrighted by Google.
 - KernelPatch: SukiSU branch `kpimg`; SukiSU Nova belongs to its authors.
 - LineageOS / Android are trademarks of their respective owners. This project is not affiliated with Xiaomi, LineageOS, or SukiSU.
 
-See `LICENSE`, `LICENSE.selinux_MAF_fork`, and `LICENSE.fgetpriority`.
+Feedback: please open an issue at [GitHub Issues](https://github.com/L1daye/umi-lineageos24-sukisu-nova/issues).

@@ -2,9 +2,11 @@
 
 **简体中文** | [English](README.en.md)
 
+**目录：** [这是什么](#这是什么) · [完整性验证](#完整性验证) · [两种操作方式](#两种操作方式) · [文件结构](#文件结构) · [原理与限制](#原理与限制) · [来源与许可](#来源与许可)
+
 **让 Xiaomi Mi 10（umi）+ LineageOS 24（Android 17）+ SukiSU Nova 在春秋 Native Check 4.6.6 里显示 `Normal`。**
 
-这是一个**设备/ROM/SukiSU 组合专用**的归档仓库：包含可复现的 KernelPatch boot、两个定制 KPM、干净 SELinux policy 和开机加载脚本。不是通用 Magisk 模块，不要直接装到别的机型。
+这是一个**设备/ROM/SukiSU 组合专用**的归档仓库：包含归档的 KernelPatch boot、两个定制 KPM、干净 SELinux policy、开机加载脚本，以及 release 模块包里一站式打包的 8 个 KernelSU 模块。不是通用 Magisk 模块，不要直接装到别的机型。
 
 | 春秋 Native Check 4.6.6 | SukiSU Nova 管理器 |
 |---|---|
@@ -57,17 +59,17 @@ Play Integrity 的 DEVICE / STRONG 靠 keybox 签发证明链。keybox 一旦被
 1. **水印破坏解析**：keybox 发行方会在 `</Certificate>` 和 `<Certificate>` 之间插一行裸文本（例如 `ZXZva2Vycg`）。TrickyStore 的 `keybox_validate.awk` 只接受标签和 PEM，遇到裸文本直接判 `incomplete`，整个 keybox 被拒。
 2. **直连拉不到新 keybox**：模块自带的 `auto_repair` 直连 `https://evoker.qzz.io/key`，在只有代理能出网的环境里必然超时，`repair_status` 停在 `no-complete-local-copy`，坏了就再也修不回来。
 
-脚本的做法是走本地代理拉取 → base64 解码 → 逐行剥离 PEM 之外的裸文本 → 用模块自带校验器验完整性 → `keybox_manage.sh install ... custom` 原子替换并刷新 `keybox.xml.good` → 通知 TEESimulator 重载。
+脚本先读 `keys.json`，按 `KEYBOX_BRAND`（默认 `Xiaomi`）挑同厂商、strong、未吊销、到期最晚的 keybox，拉不到再退回 `/key`；然后走本地代理拉取 → base64 解码 → 逐行剥离 PEM 之外的裸文本 → 用模块自带校验器验完整性 → `keybox_manage.sh install ... custom` 原子替换并刷新 `keybox.xml.good` → 通知 TEESimulator 重载。
 
 ```powershell
 cd tools/keybox-autorenew
-.\install.ps1 -Action install     # 部署到 /data/adb/service.d 并立即跑一次
+.\install.ps1 -Action install     # 推送主脚本与 service.d 启动器，并立即跑一次
 .\install.ps1 -Action check       # 看当前 keybox 与代理状态
 .\install.ps1 -Action once        # 立刻刷新
 .\install.ps1 -Action logs        # 续期日志
 ```
 
-部署后开机 90 秒起常驻，每 6 小时刷新一次。同时把模块配置改成 `custom_keybox=1`、`auto_keybox=0`，关掉那条注定失败的直连拉取，改由脚本接管。回滚只要把 `keybox.xml.prev` 覆盖回 `keybox.xml`。
+主脚本装到 `/data/adb/keybox-autorenew/keybox-autorenew.sh`，启动器装到 `/data/adb/service.d/zz_keybox_autorenew.sh`；部署后开机 90 秒起常驻，每 6 小时刷新一次，失败（如 Clash 未开）每 10 分钟重试。同时把模块配置改成 `custom_keybox=1`、`auto_keybox=0`，关掉那条注定失败的直连拉取，改由脚本接管。回滚只要把 `keybox.xml.prev` 覆盖回 `keybox.xml`。
 
 判断新 keybox 是否被吊销（PC 侧，不依赖 checker 应用）：
 
@@ -82,16 +84,18 @@ $j = Invoke-RestMethod 'https://android.googleapis.com/attestation/status'
 
 ### 方式 A：用户手动刷入
 
-适合能自己操作 adb/fastboot 的用户。所有命令都在仓库根目录执行。
+适合能自己操作 adb/fastboot 的用户。以下命令都在解压后的 release 根目录执行；`boot/` 与 `ksu-modules/` 下的镜像和 zip 只随 release 分发，不在 git 仓库里。
 
-**0. 准备**
+#### 0. 准备
 
 - 已解锁 bootloader 的 Mi 10（`umi`）
 - LineageOS 24 / Android 17
 - SukiSU Nova 已安装并能 `adb root`
+- 主机已安装 `adb`、`fastboot`；Windows 下运行 `.ps1` 脚本需要 PowerShell 7（`pwsh`）
+- 手机端运行一键脚本需要 root shell（Termux `su` 或 adb root shell）
 - 能从 release 下载 `boot_kp_sukisu2.img`、`boot_stable_20261212.img` 和 `umi-lineageos24-sukisu-nova-first-modules-v1.0.0.zip`
 
-**1. 备份当前 boot（必须先做）**
+#### 1. 备份当前 boot（必须先做）
 
 ```bash
 adb root
@@ -105,7 +109,7 @@ adb pull /data/local/tmp/boot-backup.img ./boot-backup.img
 adb shell "/data/adb/ksud --version || /data/adb/ksud -V"
 ```
 
-**2. 刷入 KernelPatch boot**
+#### 2. 刷入 KernelPatch boot
 
 有 fastboot 时：
 
@@ -132,7 +136,7 @@ adb shell "/data/adb/ksud extension list | grep kpm"
 # 期望包含：[AVAILABLE] kpm
 ```
 
-**3. 安装模块**
+#### 3. 安装两个 KPM 与 clean policy
 
 解压 release 里的 modules zip，然后：
 
@@ -155,9 +159,9 @@ adb shell "/data/adb/ksud kpm list"
 # 期望两行：selinux_MAF_fork / fgetpriority
 ```
 
-**3.1 八个 KernelSU 模块（一站式）**
+#### 3.1 八个 KernelSU 模块（一站式）
 
-release zip 里的 `ksu-modules/` 已经打进了参考设备上全部 8 个已启用模块：Zygisk Next、Vector、AlwaysStrongFork、HMA-OSS Zygisk、Lineage Hide 2.5、Lineage SUS Hide、Hide Lineage Props、LiteGapps（arm64 / Android 17）。解压后任选一种方式一次装完：
+release zip 里的 `ksu-modules/` 已经打进了参考设备上全部 8 个已启用模块：Zygisk Next、Vector、AlwaysStrongFork、HMA-OSS Zygisk、Lineage Hide 2.5、Lineage SUS Hide、Hide Lineage Props、LiteGapps（arm64 / Android 17）。这 8 个 zip 总体积约 140 MB，不打进 git，只随 release zip 分发；解压后任选一种方式一次装完：
 
 ```bash
 # 手机 root shell / Termux su
@@ -168,7 +172,9 @@ pwsh -File scripts/install-ksu-modules.ps1 -Reboot
 
 也可以在 SukiSU Nova 管理器里逐个刷 `ksu-modules/*.zip`。每个模块的版本、sha256、安装顺序见 `ksu-modules/README.md` 与 `ksu-modules/manifest.txt`。参考设备上处于禁用状态的 `zygisk_fusehide` 没有打进来。
 
-**4. 验证**
+重启后可在 SukiSU Nova 的模块页对照 `ksu-modules/manifest.txt` 里的 8 个 id 核对是否都装上。
+
+#### 4. 验证
 
 重启一次，让 `zz_kpm_load.sh` 自动加载：
 
@@ -183,7 +189,9 @@ Normal
 未发现高风险 Root / Hook / ROM / 密钥异常
 ```
 
-**5. 回滚**
+验证记录（2026-12-15）：使用本仓库 release 的 boot 与 `modules/fgetpriority.kpm`（sha256 `874e181f17b9499d543bf14182b6a4fa3651bf91b70ff09111e90da42238d1ff`）在参考设备复测，春秋 4.6.6 返回 `Normal`（异常检测项 0）。
+
+#### 5. 回滚
 
 刷回 `boot_stable_20261212.img`（这是 KernelPatch 前的稳定 boot）：
 
@@ -200,6 +208,8 @@ adb root
 adb shell "rm -f /data/adb/service.d/zz_kpm_load.sh /data/adb/kpm/selinux_MAF_fork.kpm /data/adb/kpm/fgetpriority.kpm /data/adb/clean_policy.bin"
 ```
 
+8 个 KernelSU 模块也要回滚：在 SukiSU Nova 管理器里逐个卸载 `ksu-modules/` 对应的模块（或执行 `/data/adb/ksud module uninstall <id>`，id 见 `manifest.txt`），尤其是会改动 system/product 的 `litegapps`，全部卸载或禁用后再重启核对。
+
 ### 方式 B：交给 Agent 操作
 
 把仓库和 release 资产交给一个能执行 adb/fastboot 的 Agent，并要求它先读：
@@ -213,6 +223,7 @@ adb shell "rm -f /data/adb/service.d/zz_kpm_load.sh /data/adb/kpm/selinux_MAF_fo
 读取这个仓库的 AGENTS.md 和 docs/AGENT-OPERATIONS.md。
 先确认设备是 Xiaomi Mi 10 / umi / LineageOS 24 / Android 17，并备份 boot。
 按文档刷入 boot_kp_sukisu2.img，安装两个 KPM 和 clean_policy.bin，
+解压 release 的 ksu-modules 并执行 install-all.sh（或 scripts/install-ksu-modules.ps1）装齐 8 个 KernelSU 模块，
 验证 /data/adb/ksud kpm list 同时包含 selinux_MAF_fork 和 fgetpriority，
 最后打开春秋 4.6.6 扫描，只有看到 Normal 才算完成。
 ```
@@ -236,6 +247,7 @@ pwsh -File scripts/agent-install.ps1 -Serial <设备序列号> -BootImage <boot_
 ├─ GITHUB_PUBLISH.md
 ├─ RELEASE_CHECKLIST.md
 ├─ release/
+│  ├─ RELEASE_NOTES.md
 │  └─ SHA256SUMS.txt
 ├─ docs/
 │  ├─ AGENT-OPERATIONS.md
@@ -248,7 +260,7 @@ pwsh -File scripts/agent-install.ps1 -Serial <设备序列号> -BootImage <boot_
 │  ├─ fgetpriority.kpm
 │  ├─ clean_policy.bin
 │  └─ zz_kpm_load.sh
-├─ ksu-modules/                 # 8 个 KernelSU 模块 zip + 一键安装
+├─ ksu-modules/                 # zip 只在 release zip 中（不进 git）；脚本/manifest 在 git 中
 │  ├─ 01-zygisksu-1.5.3.zip
 │  ├─ 02-zygisk_vector-v2.2.zip
 │  ├─ 03-tricky_store-v1.0.6.zip
@@ -270,6 +282,7 @@ pwsh -File scripts/agent-install.ps1 -Serial <设备序列号> -BootImage <boot_
 ├─ tools/
 │  └─ keybox-autorenew/
 │     ├─ keybox-autorenew.sh
+│     ├─ zz_keybox_autorenew.sh
 │     ├─ install.ps1
 │     └─ README.md
 └─ scripts/
@@ -278,13 +291,15 @@ pwsh -File scripts/agent-install.ps1 -Serial <设备序列号> -BootImage <boot_
    └─ verify.ps1
 ```
 
+根目录另有 `VERSION`、`RELEASE_NOTES.md`、`NOTICE.md`、`LICENSE`、`LICENSE.selinux_MAF_fork`、`LICENSE.fgetpriority`、`.gitignore`、`.gitattributes`。
+
 ## 原理与限制
 
 **boot 层**：`boot_kp_sukisu2.img` 是稳定 boot 用 SukiSU main 分支的 `kpimg` patch 后的镜像，KernelPatch 的 KPM 扩展才会从 `NOT_SUPPORTED` 变为 `[AVAILABLE]`。不要用 bmax121 的通用 `kpimg` 替代，那个版本没有 SukiSU 的 KPM supercall。
 
-**SELinux 层**：`clean_policy.bin` 来自原厂 LineageOS stock boot（未加载 SukiSU policy 时）的 `/sys/fs/selinux/policy`。`selinux_MAF_fork.kpm` 用它做 policydb redirect，并对 `u:r:su`、`adbroot`、`ksu`、`xposed` 的访问返回干净 policy 的 EINVAL。
+**SELinux 层**：`clean_policy.bin` 来自原厂 LineageOS stock boot（未加载 SukiSU policy 时）的 `/sys/fs/selinux/policy`。`selinux_MAF_fork.kpm` 用它做 policydb redirect；`contains_magisk()` 把含 `magisk` / `ksu` / `xposed` / `u:r:su` / `adbroot` 的上下文纳入过滤，`after_sel_write_common()` 对 `u:r:su`、`adbroot` 的探针查询返回 `-EINVAL`。
 
-**隐藏应用层**：`fgetpriority.kpm` 只对 HMA 当前隐藏列表里的 UID 生效，并且只对调用方是春秋（UID 10173）时返回 `ESRCH`，其它应用查询同一 UID 得到真实结果，避免被通用 getpriority 探针反查。当前硬编码 UID 集合对应本机 HMA 配置（SukiSU Nova、InxLocker、HMA-OSS、InstallerX、Vector、FuseHide 及 LineageOS 系统应用等）。如果重装应用、改 HMA 隐藏列表或系统升级导致 UID 变化，需要重新生成 KPM；`src/fgetpriority/fgetpriority.c` 中的 `CHUNQIU_UID` 和 `fgp_should_swap()` 就是调用方与 UID 列表。
+**隐藏应用层**：`fgetpriority.kpm` 对 HMA 当前隐藏列表里的 UID 返回 `ESRCH`，其它 UID 不受影响。当前硬编码 UID 集合对应本机 HMA 配置（SukiSU Nova、InxLocker、HMA-OSS、InstallerX、Vector、FuseHide、Integrity Checker 及部分 LineageOS 系统应用等），包含后来补充的 `10184`（FuseHide）与 `10192`（Integrity Checker）。如果重装应用、改 HMA 隐藏列表或系统升级导致 UID 变化，需要重新生成 KPM；`src/fgetpriority/fgetpriority.c` 的 `fgp_should_swap()` 就是 UID 列表。
 
 **限制**：
 
@@ -292,13 +307,16 @@ pwsh -File scripts/agent-install.ps1 -Serial <设备序列号> -BootImage <boot_
 - boot 镜像是设备专用，不要跨机型。
 - 依赖 SukiSU Nova 的 KPM 支持；普通 Magisk/KernelSU 版本可能不工作。
 - 如果 HMA 配置变化，`隐藏应用列表生效 (2)` 可能回来，按上文重新生成 `fgetpriority.kpm`。
+- 8 个 KernelSU 模块和 `fgetpriority` 的 UID 列表按参考设备（`umi` / Android 17 / arm64）验证；不要直接全量刷到别的 Android 版本或机型。
 - 不要在执行前删除 `boot-backup.img`；这是你的回滚点。
 
 ## 来源与许可
 
-- `selinux_MAF_fork`：基于 `741afb7/selinux_maf_fork` v1.1.9.1，按其 GPL-2.0 许可分发；本仓库包含为 clean policy / ksu / xposed / su / adbroot 过滤做的本地修改。
-- `fgetpriority-kpm`：基于 `diabellzee/fgetpriority-kpm` 0.0.4（上游 `aerath-stuff/fgetpriority`），GPL-2.0-only。
+- 本仓库整体按 GPL-3.0 分发，见 [LICENSE](LICENSE)。
+- `selinux_MAF_fork`：基于 `741afb7/selinux_maf_fork` v1.1.9.1，按其 GPL-2.0 许可分发，见 [LICENSE.selinux_MAF_fork](LICENSE.selinux_MAF_fork)；本仓库包含为 clean policy / ksu / xposed / su / adbroot 过滤做的本地修改。
+- `fgetpriority-kpm`：基于 `diabellzee/fgetpriority-kpm` 0.0.4（上游 `aerath-stuff/fgetpriority`），GPL-2.0-only，见 [LICENSE.fgetpriority](LICENSE.fgetpriority)。
+- release 的 `ksu-modules/` 打包的是上游原始模块：Zygisk Next、Vector、AlwaysStrongFork、HMA-OSS Zygisk、Lineage Hide 2.5、Lineage SUS Hide、Hide Lineage Props、LiteGapps；版本、作者与许可见 [ksu-modules/README.md](ksu-modules/README.md)。LiteGapps 内含 Google 专有组件，版权归 Google。
 - KernelPatch：SukiSU 分支 `kpimg`；SukiSU Nova 版权归其作者。
 - LineageOS / Android 是各自权利人商标；本项目与小米、LineageOS、SukiSU 官方无隶属关系。
 
-完整许可文本见 `LICENSE`、`LICENSE.selinux_MAF_fork`、`LICENSE.fgetpriority`。
+问题反馈：欢迎在 [GitHub Issues](https://github.com/L1daye/umi-lineageos24-sukisu-nova/issues) 提交。

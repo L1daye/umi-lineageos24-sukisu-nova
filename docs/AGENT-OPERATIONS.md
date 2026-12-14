@@ -108,6 +108,16 @@ adb -s <SERIAL> shell "/data/adb/ksud kpm list"
 3. `dmesg | grep -i fgetpriority | tail -20`
 4. 确认 `selinux_MAF_fork.kpm` 中 clean policy 路径为 `/data/adb/clean_policy.bin`（二进制是本地编译版本，不要用上游原版覆盖）。
 
+### 3.1 8 个 KernelSU 模块（一站式）
+
+release zip 的 `ksu-modules/` 内含 8 个模块 zip：`zygisksu`、`zygisk_vector`、`tricky_store`、`hma_oss_zygisk`、`lineage_hide`、`lineage_sus_hide`、`hide_lineage_props`、`litegapps`；版本与 sha256 见 `ksu-modules/manifest.txt`。PC 端可执行：
+
+```powershell
+pwsh -File scripts/install-ksu-modules.ps1 -Serial <SERIAL> -Reboot
+```
+
+或把 `ksu-modules/` 推到设备 `/data/local/tmp/ksu-modules/`，root shell 运行 `sh /data/local/tmp/ksu-modules/install-all.sh`，完成后重启。重启后检查 `/data/adb/modules` 存在上述 8 个目录，且没有 `zygisk_fusehide`（参考设备上它是禁用的，不在包里）。
+
 ## 4. 重启与扫描
 
 ```bash

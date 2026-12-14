@@ -19,8 +19,9 @@
 ## 重新打包（2026-12-15）
 
 - release 的 modules zip 从只含两个 KPM 的归档，扩充为**一站式模块包**：新增 `ksu-modules/`，把参考设备上全部 8 个已启用 KernelSU 模块打进去，附 `install-all.sh`（手机 root shell）与 `scripts/install-ksu-modules.ps1`（PC）。
-- `fgetpriority.kpm` 更新为「只对调用方春秋（UID 10173）生效」，其它应用的 `getpriority` 探针看到真实结果。
+- `fgetpriority.kpm` 保持上游的全局 app 调用行为，并把 FuseHide（UID 10184）与 Integrity Checker（UID 10192）补进 UID 列表（使用 GNU GCC 12.2.1 重新构建）。
 - `tools/keybox-autorenew` 更新为按厂商筛选 keybox（默认 `Xiaomi`）。
+- 同步 `tools/keybox-autorenew` 的 `install.ps1` 与 `zz_keybox_autorenew.sh` 启动器到仓库；README 增加目录、补全前置条件与 8 模块回滚说明，并修正 SELinux / fgetpriority 描述。
 
 ## 验证
 

@@ -85,6 +85,24 @@ selinux_MAF_fork
 fgetpriority
 ```
 
+### 3.1 安装 8 个 KernelSU 模块（一站式）
+
+release zip 的 `ksu-modules/` 包含参考设备上全部 8 个已启用模块（Zygisk Next、Vector、AlwaysStrongFork、HMA-OSS Zygisk、Lineage Hide 2.5、Lineage SUS Hide、Hide Lineage Props、LiteGapps arm64/Android 17）。
+
+PC 侧在解压后的 release 根目录执行：
+
+```powershell
+pwsh -File scripts/install-ksu-modules.ps1 -Serial <设备序列号> -Reboot
+```
+
+或把 `ksu-modules/` 整个目录推到设备 `/data/local/tmp/ksu-modules/`，在 root shell 执行：
+
+```bash
+sh /data/local/tmp/ksu-modules/install-all.sh
+```
+
+重启后核对 `/data/adb/modules` 下存在 `manifest.txt` 列出的 8 个 id；`zygisk_fusehide` 保持禁用、不在包内。
+
 ### 4. 验证
 
 先重启以验证 `zz_kpm_load.sh` 自动加载：
@@ -139,6 +157,8 @@ dmesg | tail -100
 adb root
 adb shell "rm -f /data/adb/service.d/zz_kpm_load.sh /data/adb/kpm/selinux_MAF_fork.kpm /data/adb/kpm/fgetpriority.kpm /data/adb/clean_policy.bin"
 ```
+
+8 个 KernelSU 模块的卸载：在 SukiSU Nova 管理器里逐个卸载，或执行 `/data/adb/ksud module uninstall <id>`（id 见 `ksu-modules/manifest.txt`），优先处理会改动 system/product 的 `litegapps`，然后重启。
 
 然后刷回备份 boot 并重启。
 

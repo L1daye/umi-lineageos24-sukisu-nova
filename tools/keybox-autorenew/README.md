@@ -12,15 +12,17 @@ Mi 10（umi / LineageOS 24 / SukiSU Nova）上的 Play Integrity keybox 自动�
 2. 模块自带的 `auto_repair` 走直连 `https://evoker.qzz.io/key`，本机 shell 直连超时
    （curl 28 / no route），所以 `repair_status=no-complete-local-copy`，坏了就再也修不回来。
 
-本脚本解决这两点：走 Clash 的本地 mixed 代理（`127.0.0.1:7890`）拉取 → base64 解码 →
+本脚本解决这两点：通过本地代理（自动探测，常见为 Clash 的 `127.0.0.1:7890`）读取 `keys.json`，按
+`KEYBOX_BRAND`（默认 `Xiaomi`）挑选同厂商、strong、未吊销、到期最晚的 keybox 并拉取 → base64 解码 →
 剥掉 PEM 之外的裸文本 → 用模块自带校验器验完整性 → 原子安装 → 通知 TEESimulator 重载。
 
 ## 文件
 
 | 文件 | 位置 | 作用 |
 | --- | --- | --- |
-| `keybox-autorenew.sh` | 设备 `/data/adb/service.d/zz_keybox_autorenew.sh` | 常驻守护，开机 90s 后每 6h 刷新 |
-| `install.ps1` | PC | 部署 / 查状态 / 手动刷新 / 看日志 / 卸载 |
+| `keybox-autorenew.sh` | 设备 `/data/adb/keybox-autorenew/keybox-autorenew.sh` | 主脚本：一次刷新 / 状态 / 常驻循环 |
+| `zz_keybox_autorenew.sh` | 设备 `/data/adb/service.d/zz_keybox_autorenew.sh` | 启动器：开机把主脚本以后台 `loop` 拉起后立即退出 |
+| `install.ps1` | PC | 部署主脚本 + 启动器 / 查状态 / 手动刷新 / 看日志 / 确认守护 / 卸载 |
 
 ## 用法
 
@@ -31,20 +33,23 @@ cd tools/keybox-autorenew
 .\install.ps1 -Action check       # 设备侧状态
 .\install.ps1 -Action once        # 立刻刷新一次
 .\install.ps1 -Action logs        # 看续期日志
+.\install.ps1 -Action daemon      # 确认守护进程在跑
 .\install.ps1 -Action uninstall   # 卸载
 ```
 
 设备上直接调：
 
 ```sh
-sh /data/adb/service.d/zz_keybox_autorenew.sh once
-sh /data/adb/service.d/zz_keybox_autorenew.sh check
-sh /data/adb/service.d/zz_keybox_autorenew.sh loop   # service.d 自己用
+sh /data/adb/keybox-autorenew/keybox-autorenew.sh once
+sh /data/adb/keybox-autorenew/keybox-autorenew.sh check
+sh /data/adb/service.d/zz_keybox_autorenew.sh          # 开机由 service.d 调用的启动器
 ```
 
 ## 它到底改了什么
 
 ```text
+/data/adb/keybox-autorenew/keybox-autorenew.sh   主脚本（由 install.ps1 推送）
+/data/adb/service.d/zz_keybox_autorenew.sh       开机启动器
 /data/adb/tricky_store/keybox.xml            当前生效的 keybox（chmod 600）
 /data/adb/tricky_store/keybox.xml.good       模块维护的最后一份可用副本
 /data/adb/tricky_store/keybox.xml.prev       上一次生效的副本（脚本维护，用于回滚）
@@ -71,7 +76,7 @@ sh /data/adb/service.d/zz_keybox_autorenew.sh loop   # service.d 自己用
 换源示例：
 
 ```sh
-KEYBOX_SOURCE=https://example.org/key sh /data/adb/service.d/zz_keybox_autorenew.sh once
+KEYBOX_SOURCE=https://example.org/key sh /data/adb/keybox-autorenew/keybox-autorenew.sh once
 ```
 
 ## 换源要满足什么

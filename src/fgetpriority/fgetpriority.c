@@ -22,8 +22,6 @@ KPM_DESCRIPTION("Filters sys_getpriority/setpriority/ioprio_get/ioprio_set to hi
 static void *g_find_user_addr;
 static bool g_hooked;
 
-#define CHUNQIU_UID 10173
-
 static __always_inline bool fgp_should_swap(uid_t who)
 {
     uid_t cuid = current_uid();
@@ -31,16 +29,10 @@ static __always_inline bool fgp_should_swap(uid_t who)
     if (cuid < MIN_APP_PROCESS_UID)
         return false;
 
-    /* Only the detector that HMA must fool gets the swapped UID. Any other
-     * caller sees the real association, so a generic getpriority probe cannot
-     * notice that a UID is being hidden. */
-    if (cuid != CHUNQIU_UID)
-        return false;
-
     if (who >= AID_USER_OFFSET)
         who %= AID_USER_OFFSET;
 
-    return who == 10183 || who == 10182 || who == 10174 || who == 10171 || who == 10177 || who == 10044 || who == 10045 || who == 10139 || who == 10133 || who == 10107 || who == 10128 || who == 10118 || who == 10120 || who == 10121 || who == 10111 || who == 10119 || who == 10108 || who == 10109 || who == 10000 || who == 10046 || who == 10047 || who == 10048 || who == 10006 || who == 10032 || who == 10023 || who == 10029 || who == 10007;
+    return who == 10184 || who == 10192 || who == 10183 || who == 10182 || who == 10174 || who == 10171 || who == 10177 || who == 10044 || who == 10045 || who == 10139 || who == 10133 || who == 10107 || who == 10128 || who == 10118 || who == 10120 || who == 10121 || who == 10111 || who == 10119 || who == 10108 || who == 10109 || who == 10000 || who == 10046 || who == 10047 || who == 10048 || who == 10006 || who == 10032 || who == 10023 || who == 10029 || who == 10007;
 }
 
 /*
