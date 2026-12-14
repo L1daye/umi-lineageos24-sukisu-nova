@@ -1,5 +1,7 @@
 # umi-lineageos24-sukisu-nova-first
 
+> **This repository is no longer maintained.** Reason: this `umi` is no longer my daily driver, so I am not following up on it. If you want to pass every detection tool, fork this repository and continue the work yourself.
+
 **Make a Xiaomi Mi 10 (umi) on LineageOS 24 / Android 17 with SukiSU Nova show `Normal` in 春秋 Native Check 4.6.6.**
 
 This is a device/ROM/SukiSU-specific archive: it contains an archived KernelPatch boot image, two custom KPMs, a clean SELinux policy, a boot-time loader, and an all-in-one bundle of the eight KernelSU modules inside the release archive. It is not a universal Magisk module; do not flash it to another device.
@@ -71,6 +73,28 @@ $j = Invoke-RestMethod 'https://android.googleapis.com/attestation/status'
 ```
 
 Details and troubleshooting: [tools/keybox-autorenew/README.md](tools/keybox-autorenew/README.md).
+
+## Duck Detector
+
+Tested with [Duck Detector](https://github.com/eltavine/Duck-Detector-Refactoring) nightly `2026.12.13-81a0646cee78 (Build 1179)`: **not all green** — **3 DANGER / 3 WARNING / 21 READY**. The screenshot carries the app's built-in anti-leak watermark:
+
+![Duck Detector dashboard: 3 danger / 3 warning / 21 ready](docs/duck-detector.png)
+
+The three DANGER cards:
+
+| Card | Verdict | Why |
+|---|---|---|
+| Native Root | `KernelSU timing anomaly detected` | The `kernelSuSyscallTiming` probe ranks CNTVCT timings of `faccessat(48)` versus `fchownat(54)`. This is statistical timing: scans fluctuated from `2114/10000` (Below threshold) to `7377–9615/10000` (threshold >7000). The report itself notes timing alone cannot establish KernelSU identity. |
+| SELinux | `Enforcing with privileged contexts recognized through a socket` | Only `u:r:adbroot:s0` is recognized via Netlink socket relabel and app_zygote `attr/current` writes; `u:r:ksu:s0`, `u:object_r:ksu_file:s0`, and `u:r:magisk:s0` all return `EINVAL`. `adbroot` is a domain shipped in LineageOS policy. |
+| System Properties | `1 high-risk property or coherence signal(s)` | `Build.VBMETA_PUBLIC_KEY_DIGEST="unknown"` disagrees with the native/mapped property `ro.boot.vbmeta.public_key_digest=a294bd5e97ef…0754e`: the Java `Build` constant is cached when zygote starts, before the property is populated. |
+
+Other notable results:
+
+- `Dangerous Apps`: `getpriority UID visibility` is **Consistent in evaluated scope** (the fgetpriority UID list now includes `10184` / `10192`, and HMA-OSS hiding for Duck Detector was adjusted).
+- `TEE`, `Root Managers`, `Bootloader`, `Zygisk`, `LSPosed`, `Mount`, `Play Integrity Fix`, `Kernel Check`, `ART Runtime`, and `Custom ROM` are **CLEAR**; the TEE RKP manufacturer matches `Xiaomi`.
+- `ADB Runtime`, `Memory`, and `Network Risk` are WARNING; `Virtualization` is INFO (Danger / Review / Host are all 0; `reduced coverage` is only because the 4.19 kernel lacks the sacrificial syscall pack probe).
+
+None of the three DANGER findings are addressed by the current release, and this repository is no longer maintained — I will not be chasing a fully green Duck Detector. To get there, fork the repository: System Properties can be tried by setting the property before zygote starts; SELinux needs a modified `clean_policy.bin` or a wider KPM hook; Native Root requires changing syscall timing in the kernel, with no guarantee of a stable pass.
 
 ## Two ways to install
 
@@ -241,7 +265,8 @@ The script checks the model, backs up boot, pushes the modules, loads the KPMs, 
 │  ├─ normal-result.png
 │  ├─ sukisu-manager.png
 │  ├─ play-store-certified.png
-│  └─ play-integrity-strong.jpg
+│  ├─ play-integrity-strong.jpg
+│  └─ duck-detector.png
 ├─ modules/
 │  ├─ selinux_MAF_fork.kpm
 │  ├─ fgetpriority.kpm

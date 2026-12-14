@@ -2,7 +2,9 @@
 
 **简体中文** | [English](README.en.md)
 
-**目录：** [这是什么](#这是什么) · [完整性验证](#完整性验证) · [两种操作方式](#两种操作方式) · [文件结构](#文件结构) · [原理与限制](#原理与限制) · [来源与许可](#来源与许可)
+> **本仓库已停止维护。** 原因：这台 `umi` 已不是本人主力机，不再持续跟进。想通过所有检测软件的话，请自行 fork 本仓库继续修改。
+
+**目录：** [这是什么](#这是什么) · [完整性验证](#完整性验证) · [Duck Detector](#duck-detector) · [两种操作方式](#两种操作方式) · [文件结构](#文件结构) · [原理与限制](#原理与限制) · [来源与许可](#来源与许可)
 
 **让 Xiaomi Mi 10（umi）+ LineageOS 24（Android 17）+ SukiSU Nova 在春秋 Native Check 4.6.6 里显示 `Normal`。**
 
@@ -79,6 +81,28 @@ $j = Invoke-RestMethod 'https://android.googleapis.com/attestation/status'
 ```
 
 细节与排障见 [tools/keybox-autorenew/README.md](tools/keybox-autorenew/README.md)。
+
+## Duck Detector
+
+用 [Duck Detector](https://github.com/eltavine/Duck-Detector-Refactoring) nightly `2026.12.13-81a0646cee78 (Build 1179)` 实测：**不是全绿**，结果是 **3 项 DANGER / 3 项 WARNING / 21 项 READY**。下面的截图带 App 自带的防扩散水印：
+
+![Duck Detector 仪表盘：3 danger / 3 warning / 21 ready](docs/duck-detector.png)
+
+三项 DANGER：
+
+| 卡片 | 实测结论 | 原因 |
+|---|---|---|
+| Native Root | `KernelSU timing anomaly detected` | `kernelSuSyscallTiming` 对 `faccessat(48)` / `fchownat(54)` 做 CNTVCT 排序探针。这是统计计时，不同扫描在 `2114/10000`（Below threshold）到 `7377–9615/10000`（阈值 >7000）之间波动；报告本身也注明计时不能单独证明 KernelSU 身份。 |
+| SELinux | `Enforcing with privileged contexts recognized through a socket` | 只有 `u:r:adbroot:s0` 被 Netlink socket relabel 与 app_zygote 写 `attr/current` 认出；`u:r:ksu:s0`、`u:object_r:ksu_file:s0`、`u:r:magisk:s0` 均返回 `EINVAL`。`adbroot` 是 LineageOS 策略自带的 domain。 |
+| System Properties | `1 high-risk property or coherence signal(s)` | `Build.VBMETA_PUBLIC_KEY_DIGEST="unknown"` 与 native/mapped 属性 `ro.boot.vbmeta.public_key_digest=a294bd5e97ef…0754e` 不一致：Java 层 `Build` 常量在 zygote 启动时就已缓存，早于该属性写入。 |
+
+其余重点结果：
+
+- `Dangerous Apps` 的 `getpriority UID visibility` 为 **Consistent in evaluated scope**（fgetpriority 已补入 `10184` / `10192`，并调整 HMA-OSS 对 Duck Detector 的隐藏范围）。
+- `TEE`、`Root Managers`、`Bootloader`、`Zygisk`、`LSPosed`、`Mount`、`Play Integrity Fix`、`Kernel Check`、`ART Runtime`、`Custom ROM` 为 **CLEAR**；TEE 中 RKP manufacturer 已是 `Xiaomi` 匹配。
+- `ADB Runtime`、`Memory`、`Network Risk` 为 WARNING；`Virtualization` 为 INFO（Danger / Review / Host 均为 0，`reduced coverage` 仅因 4.19 内核不支持 sacrificial syscall pack 探针）。
+
+上面三条 DANGER 都没有纳入当前 release 的修复范围；本仓库已停止维护，不再继续追 Duck Detector 全绿。想全绿请 fork 后自行处理：System Properties 可以尝试在 zygote 前提前写入属性；SELinux 需要改 `clean_policy.bin` 或扩展 KPM 的 hook；Native Root 需要改内核 syscall 路径的计时，且不保证稳定清零。
 
 ## 两种操作方式
 
@@ -254,7 +278,8 @@ pwsh -File scripts/agent-install.ps1 -Serial <设备序列号> -BootImage <boot_
 │  ├─ normal-result.png
 │  ├─ sukisu-manager.png
 │  ├─ play-store-certified.png
-│  └─ play-integrity-strong.jpg
+│  ├─ play-integrity-strong.jpg
+│  └─ duck-detector.png
 ├─ modules/
 │  ├─ selinux_MAF_fork.kpm
 │  ├─ fgetpriority.kpm
