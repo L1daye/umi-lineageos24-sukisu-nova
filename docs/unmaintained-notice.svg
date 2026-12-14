@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="184" viewBox="0 0 980 184" role="img" aria-label="本仓库已停止维护。原因：这台 umi 已不是本人主力机，不再持续跟进。想通过所有检测软件的话，请自行 fork 本仓库继续修改。">
+  <rect x="4" y="4" width="972" height="176" rx="16" fill="#FF8C00" fill-opacity="0.10" stroke="#FF8C00" stroke-opacity="0.45" stroke-width="2"/>
+  <g fill="none" stroke="#FF8C00" stroke-width="6" stroke-linejoin="round">
+    <path d="M48 34 L80 88 H16 Z"/>
+  </g>
+  <rect x="45" y="49" width="6" height="22" rx="3" fill="#FF8C00"/>
+  <circle cx="48" cy="79" r="4" fill="#FF8C00"/>
+  <text x="104" y="76" font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC','Source Han Sans SC',sans-serif" font-size="54" font-weight="800" fill="#FF8C00">本仓库已停止维护。</text>
+  <text x="104" y="124" font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC','Source Han Sans SC',sans-serif" font-size="28" font-weight="700" fill="#FF8C00">原因：这台 umi 已不是本人主力机，不再持续跟进。</text>
+  <text x="104" y="160" font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC','Source Han Sans SC',sans-serif" font-size="28" font-weight="700" fill="#FF8C00">想通过所有检测软件的话，请自行 fork 本仓库继续修改。</text>
+</svg>

@@ -2,7 +2,7 @@
 
 **简体中文** | [English](README.en.md)
 
-> **本仓库已停止维护。** 原因：这台 `umi` 已不是本人主力机，不再持续跟进。想通过所有检测软件的话，请自行 fork 本仓库继续修改。
+<img src="docs/unmaintained-notice.svg" width="820" alt="本仓库已停止维护。原因：这台 umi 已不是本人主力机，不再持续跟进。想通过所有检测软件的话，请自行 fork 本仓库继续修改。">
 
 **目录：** [这是什么](#这是什么) · [完整性验证](#完整性验证) · [Duck Detector](#duck-detector) · [两种操作方式](#两种操作方式) · [文件结构](#文件结构) · [原理与限制](#原理与限制) · [来源与许可](#来源与许可)
 
@@ -12,7 +12,7 @@
 
 | 春秋 Native Check 4.6.6 | SukiSU Nova 管理器 |
 |---|---|
-| ![春秋 Native Check 4.6.6 Normal](docs/normal-result.png) | ![SukiSU Nova 管理器](docs/sukisu-manager.png) |
+| <img src="docs/normal-result.png" width="300" alt="春秋 Native Check 4.6.6 Normal"> | <img src="docs/sukisu-manager.png" width="300" alt="SukiSU Nova 管理器"> |
 
 ```text
 Device        Xiaomi Mi 10 (umi)
@@ -41,7 +41,7 @@ Result        春秋 Native Check 4.6.6 -> Normal
 
 | Play 保护机制认证 | Play Integrity API Checker |
 |---|---|
-| ![Play 商店显示设备已通过认证](docs/play-store-certified.png) | ![BASIC / DEVICE / STRONG 三项全部通过](docs/play-integrity-strong.jpg) |
+| <img src="docs/play-store-certified.png" width="300" alt="Play 商店显示设备已通过认证"> | <img src="docs/play-integrity-strong.jpg" width="300" alt="BASIC / DEVICE / STRONG 三项全部通过"> |
 
 ```text
 MEETS_BASIC_INTEGRITY    ✅
@@ -86,7 +86,7 @@ $j = Invoke-RestMethod 'https://android.googleapis.com/attestation/status'
 
 用 [Duck Detector](https://github.com/eltavine/Duck-Detector-Refactoring) nightly `2026.12.13-81a0646cee78 (Build 1179)` 实测：**不是全绿**，结果是 **3 项 DANGER / 3 项 WARNING / 21 项 READY**。下面的截图带 App 自带的防扩散水印：
 
-![Duck Detector 仪表盘：3 danger / 3 warning / 21 ready](docs/duck-detector.png)
+<img src="docs/duck-detector.png" width="300" alt="Duck Detector 仪表盘：3 danger / 3 warning / 21 ready">
 
 三项 DANGER：
 
@@ -279,7 +279,9 @@ pwsh -File scripts/agent-install.ps1 -Serial <设备序列号> -BootImage <boot_
 │  ├─ sukisu-manager.png
 │  ├─ play-store-certified.png
 │  ├─ play-integrity-strong.jpg
-│  └─ duck-detector.png
+│  ├─ duck-detector.png
+│  ├─ unmaintained-notice.svg
+│  └─ unmaintained-notice-en.svg
 ├─ modules/
 │  ├─ selinux_MAF_fork.kpm
 │  ├─ fgetpriority.kpm

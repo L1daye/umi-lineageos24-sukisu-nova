@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="228" viewBox="0 0 1200 228" role="img" aria-label="This repository is no longer maintained. Reason: this umi is no longer my daily driver, so I am not following up on it. If you want to pass every detection tool, fork this repository and continue the work yourself.">
+  <rect x="4" y="4" width="1192" height="220" rx="16" fill="#FF8C00" fill-opacity="0.10" stroke="#FF8C00" stroke-opacity="0.45" stroke-width="2"/>
+  <g fill="none" stroke="#FF8C00" stroke-width="6" stroke-linejoin="round">
+    <path d="M48 40 L80 94 H16 Z"/>
+  </g>
+  <rect x="45" y="55" width="6" height="22" rx="3" fill="#FF8C00"/>
+  <circle cx="48" cy="85" r="4" fill="#FF8C00"/>
+  <text x="104" y="82" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="48" font-weight="800" fill="#FF8C00">This repository is no longer maintained.</text>
+  <text x="104" y="128" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="26" font-weight="700" fill="#FF8C00">Reason: this umi is no longer my daily driver; I am not following up on it.</text>
+  <text x="104" y="166" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="26" font-weight="700" fill="#FF8C00">Want to pass every detection tool?</text>
+  <text x="104" y="202" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="26" font-weight="700" fill="#FF8C00">Fork this repository and continue the work yourself.</text>
+</svg>

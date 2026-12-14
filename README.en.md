@@ -1,6 +1,6 @@
 # umi-lineageos24-sukisu-nova-first
 
-> **This repository is no longer maintained.** Reason: this `umi` is no longer my daily driver, so I am not following up on it. If you want to pass every detection tool, fork this repository and continue the work yourself.
+<img src="docs/unmaintained-notice-en.svg" width="820" alt="This repository is no longer maintained. Reason: this umi is no longer my daily driver, so I am not following up on it. If you want to pass every detection tool, fork this repository and continue the work yourself.">
 
 **Make a Xiaomi Mi 10 (umi) on LineageOS 24 / Android 17 with SukiSU Nova show `Normal` in 春秋 Native Check 4.6.6.**
 
@@ -8,7 +8,7 @@ This is a device/ROM/SukiSU-specific archive: it contains an archived KernelPatc
 
 | 春秋 Native Check 4.6.6 | SukiSU Nova Manager |
 |---|---|
-| ![春秋 Native Check 4.6.6 Normal](docs/normal-result.png) | ![SukiSU Nova Manager](docs/sukisu-manager.png) |
+| <img src="docs/normal-result.png" width="300" alt="春秋 Native Check 4.6.6 Normal"> | <img src="docs/sukisu-manager.png" width="300" alt="SukiSU Nova Manager"> |
 
 ```text
 Device        Xiaomi Mi 10 (umi)
@@ -33,7 +33,7 @@ The same setup also passes Play Integrity, and the Play Store's *Play Protect ce
 
 | Play Protect certification | Play Integrity API Checker |
 |---|---|
-| ![Play Store shows device is certified](docs/play-store-certified.png) | ![BASIC / DEVICE / STRONG all pass](docs/play-integrity-strong.jpg) |
+| <img src="docs/play-store-certified.png" width="300" alt="Play Store shows device is certified"> | <img src="docs/play-integrity-strong.jpg" width="300" alt="BASIC / DEVICE / STRONG all pass"> |
 
 ```text
 MEETS_BASIC_INTEGRITY    PASS
@@ -78,7 +78,7 @@ Details and troubleshooting: [tools/keybox-autorenew/README.md](tools/keybox-aut
 
 Tested with [Duck Detector](https://github.com/eltavine/Duck-Detector-Refactoring) nightly `2026.12.13-81a0646cee78 (Build 1179)`: **not all green** — **3 DANGER / 3 WARNING / 21 READY**. The screenshot carries the app's built-in anti-leak watermark:
 
-![Duck Detector dashboard: 3 danger / 3 warning / 21 ready](docs/duck-detector.png)
+<img src="docs/duck-detector.png" width="300" alt="Duck Detector dashboard: 3 danger / 3 warning / 21 ready">
 
 The three DANGER cards:
 
@@ -266,7 +266,9 @@ The script checks the model, backs up boot, pushes the modules, loads the KPMs, 
 │  ├─ sukisu-manager.png
 │  ├─ play-store-certified.png
 │  ├─ play-integrity-strong.jpg
-│  └─ duck-detector.png
+│  ├─ duck-detector.png
+│  ├─ unmaintained-notice.svg
+│  └─ unmaintained-notice-en.svg
 ├─ modules/
 │  ├─ selinux_MAF_fork.kpm
 │  ├─ fgetpriority.kpm
