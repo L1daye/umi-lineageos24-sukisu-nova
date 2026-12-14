@@ -102,7 +102,34 @@ $j = Invoke-RestMethod 'https://android.googleapis.com/attestation/status'
 - `TEE`、`Root Managers`、`Bootloader`、`Zygisk`、`LSPosed`、`Mount`、`Play Integrity Fix`、`Kernel Check`、`ART Runtime`、`Custom ROM` 为 **CLEAR**；TEE 中 RKP manufacturer 已是 `Xiaomi` 匹配。
 - `ADB Runtime`、`Memory`、`Network Risk` 为 WARNING；`Virtualization` 为 INFO（Danger / Review / Host 均为 0，`reduced coverage` 仅因 4.19 内核不支持 sacrificial syscall pack 探针）。
 
-上面三条 DANGER 都没有纳入当前 release 的修复范围；本仓库已停止维护，不再继续追 Duck Detector 全绿。想全绿请 fork 后自行处理：System Properties 可以尝试在 zygote 前提前写入属性；SELinux 需要改 `clean_policy.bin` 或扩展 KPM 的 hook；Native Root 需要改内核 syscall 路径的计时，且不保证稳定清零。
+### 三项 DANGER 的解决方向（fork 后自行验证）
+
+下面三条都没有纳入当前 release，也没有在参考设备上验证；仓库已停止维护，这里只记录可尝试的路线。动手前先备份 boot 与 `/data/adb`，每次只改一层，重启后重跑 Duck Detector。
+
+1. **System Properties（优先尝试，风险最低）**
+   - 目标：让 `ro.boot.vbmeta.public_key_digest` 在 zygote 启动前就有值，使 `Build.VBMETA_PUBLIC_KEY_DIGEST` 不再是 `unknown`。
+   - 做法：先在目标机上读出当前真实值：`adb shell getprop ro.boot.vbmeta.public_key_digest`（参考机是 `a294bd5e97ef232f82e39191ad612d9a7559a6253ed60b43449a3e012c30754e`）。把下面一行加到已有的 `hide_lineage_props` 的 `post-fs-data.sh`（它本来就在 zygote 之前运行），或新建可执行的 `/data/adb/post-fs-data.d/zz-vbmeta-digest.sh`：
+
+     ```sh
+     #!/system/bin/sh
+     /data/adb/ksud resetprop -n ro.boot.vbmeta.public_key_digest a294bd5e97ef232f82e39191ad612d9a7559a6253ed60b43449a3e012c30754e
+     ```
+
+     把值换成目标机自己的值。另一条路是查出是哪个 init/模块在 zygote 之后写入该属性，再把写入提前。
+   - 验证：重启后 Duck 的 System Properties 应变为 CLEAR；如果 `resetprop` 写不进去或 `ro.boot.*` 又被 init 覆盖，就需要改 boot/init 阶段。不要写错值，否则会破坏 Build 与实际 keybox/attestation 的一致性。
+
+2. **SELinux（能修，但要改 policy 或扩展 KPM，风险高）**
+   - 目标：让 `u:r:adbroot:s0` 也像 `u:r:ksu:s0` 一样被两个探针判为无效（EINVAL）。
+   - 方案 A：改 `clean_policy.bin`。从 LineageOS sepolicy 源码重新生成 policy，移除或改名 `adbroot` domain，或让它对 app_zygote / NETLINK_SELINUX relabel 不可见，重新编译并替换 `clean_policy.bin`（必要时同步改 `selinux_MAF_fork` 里的相关过滤）。注意：如果实际策略也删掉 `adbroot`，`adb root` 会失效；只改查询用的 clean policy 是否能保留 `adb root` 需要自行验证。
+   - 方案 B：扩展 `selinux_MAF_fork`。在 KPM 里补 hook：NETLINK_SELINUX socket relabel 路径（`attr/sockcreate` 写入）与 app_zygote 的 `attr/current` 写路径，对 `u:r:adbroot:s0` 返回 `-EINVAL`。现有的 `after_sel_write_common()` 只覆盖部分 query，管不到 Duck 的这两条路径。
+   - 风险：改坏 SELinux 可能影响开机、`adb root` 或 KPM 本身；务必备份原 boot 与 `clean_policy.bin`。
+
+3. **Native Root（最难稳定清零）**
+   - 目标：消除 `faccessat(48)` / `fchownat(54)` 的 `CNTVCT_EL0` 排序偏差（`>7000/10000` 报异常）。
+   - 这是 SukiSU/KernelPatch 内核 hook 的统计时序特征，与 `fgetpriority.kpm` 无关。要根治需要改 SukiSU 内核源码里这两个 syscall 的 hook/路径，让两边的固定开销接近，然后重新编译内核、重新 patch boot，再验证 KPM / SUSFS / keybox / 春秋 / Play Integrity。也可以另写 KPM 对这两个 syscall 做延迟补偿，但实现复杂且可能引入新特征。
+   - 不想动内核时只能多跑几次碰运气：同一内核、同一 KPM 实测出现过 `2114/10000`（Below threshold）与 `7377`、`9615/10000`（异常）。不要为了这个去执行 `ksud susfs set-priority-uid-filter` 之类命令，之前在本机会内核 panic。
+
+以上方案按风险从低到高排列（System Properties → SELinux → Native Root），均属于 fork 后的研究方向；本仓库停止维护，不再提供验证或支持。
 
 ## 两种操作方式
 

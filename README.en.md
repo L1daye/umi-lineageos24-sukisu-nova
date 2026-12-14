@@ -94,7 +94,34 @@ Other notable results:
 - `TEE`, `Root Managers`, `Bootloader`, `Zygisk`, `LSPosed`, `Mount`, `Play Integrity Fix`, `Kernel Check`, `ART Runtime`, and `Custom ROM` are **CLEAR**; the TEE RKP manufacturer matches `Xiaomi`.
 - `ADB Runtime`, `Memory`, and `Network Risk` are WARNING; `Virtualization` is INFO (Danger / Review / Host are all 0; `reduced coverage` is only because the 4.19 kernel lacks the sacrificial syscall pack probe).
 
-None of the three DANGER findings are addressed by the current release, and this repository is no longer maintained — I will not be chasing a fully green Duck Detector. To get there, fork the repository: System Properties can be tried by setting the property before zygote starts; SELinux needs a modified `clean_policy.bin` or a wider KPM hook; Native Root requires changing syscall timing in the kernel, with no guarantee of a stable pass.
+### How to approach the three DANGER findings (fork and verify yourself)
+
+None of these fixes are part of the current release, and none were verified on the reference device; this repository is no longer maintained, so these are only the routes worth trying. Back up boot and `/data/adb` first, change one layer at a time, and rerun Duck Detector after each reboot.
+
+1. **System Properties (try first, lowest risk)**
+   - Goal: make `ro.boot.vbmeta.public_key_digest` available before zygote starts, so `Build.VBMETA_PUBLIC_KEY_DIGEST` is no longer `unknown`.
+   - Approach: read the real value on the target first: `adb shell getprop ro.boot.vbmeta.public_key_digest` (on the reference device it is `a294bd5e97ef232f82e39191ad612d9a7559a6253ed60b43449a3e012c30754e`). Add the line below to the existing `hide_lineage_props` `post-fs-data.sh` (it already runs before zygote), or create an executable `/data/adb/post-fs-data.d/zz-vbmeta-digest.sh`:
+
+     ```sh
+     #!/system/bin/sh
+     /data/adb/ksud resetprop -n ro.boot.vbmeta.public_key_digest a294bd5e97ef232f82e39191ad612d9a7559a6253ed60b43449a3e012c30754e
+     ```
+
+     Replace the value with the target device's own value. Another route is to find which init stage or module writes the property after zygote and move that write earlier.
+   - Verify: after reboot the System Properties card should become CLEAR. If `resetprop` cannot write it or init overwrites `ro.boot.*`, the write has to move into the boot/init stage. Do not use a wrong value: it would make `Build` disagree with the real keybox/attestation chain.
+
+2. **SELinux (fixable, but requires policy work or a wider KPM hook; high risk)**
+   - Goal: make both probes reject `u:r:adbroot:s0` with EINVAL, just as they reject `u:r:ksu:s0`.
+   - Option A: modify `clean_policy.bin`. Rebuild the policy from LineageOS sepolicy sources with the `adbroot` domain removed or renamed, or made invisible to app_zygote / NETLINK_SELINUX relabel, then replace `clean_policy.bin` (and adjust the relevant filters in `selinux_MAF_fork` if needed). Note: removing `adbroot` from the live policy will break `adb root`; whether editing only the query-facing clean policy keeps `adb root` working needs testing.
+   - Option B: extend `selinux_MAF_fork`. Add hooks for the NETLINK_SELINUX socket relabel path (`attr/sockcreate` writes) and the app_zygote `attr/current` write path so they return `-EINVAL` for `u:r:adbroot:s0`. The existing `after_sel_write_common()` only covers some query paths and misses these two Duck probes.
+   - Risk: a broken SELinux policy can affect boot, `adb root`, or the KPM itself. Keep a boot and `clean_policy.bin` backup.
+
+3. **Native Root (hardest to clear reliably)**
+   - Goal: remove the `CNTVCT_EL0` ranking bias between `faccessat(48)` and `fchownat(54)` (`>7000/10000` is reported as an anomaly).
+   - This is a statistical timing property of SukiSU/KernelPatch syscall hooks and has nothing to do with `fgetpriority.kpm`. A real fix means changing those two syscall hook paths in the SukiSU kernel source so their fixed overhead is closer, then rebuilding the kernel, re-patching boot, and rechecking KPM / SUSFS / keybox / 春秋 / Play Integrity. A dedicated KPM that adds compensating latency to those syscalls is another option, but it is complex and may introduce new signals.
+   - Without touching the kernel, only repeat scans help: on the same kernel and KPM the result has ranged from `2114/10000` (Below threshold) to `7377` and `9615/10000` (anomaly). Do not run `ksud susfs set-priority-uid-filter` for this; it kernel-panicked this device earlier.
+
+The routes are ordered from lowest to highest risk (System Properties → SELinux → Native Root); all are research directions for a fork, and this unmaintained repository offers no verification or support.
 
 ## Two ways to install
 
