@@ -21,8 +21,12 @@ umask 077
 MOD=${KEYBOX_MODPATH:-/data/adb/modules/tricky_store}
 CFG=${KEYBOX_CFG:-/data/adb/tricky_store}
 LOG=$CFG/alwaysstrong/logs/keybox-autorenew.log
-SRC=${KEYBOX_SOURCE:-https://evoker.qzz.io/key}
+BASE=${KEYBOX_BASE:-https://evoker.qzz.io}
+SRC=${KEYBOX_SOURCE:-$BASE/key}
+INDEX=${KEYBOX_INDEX:-$BASE/keys.json}
+BRAND=${KEYBOX_BRAND-Xiaomi}
 INTERVAL=${KEYBOX_INTERVAL:-21600}      # 6 小时
+RETRY=${KEYBOX_RETRY:-600}              # 失败（多为 Clash 没开）后 10 分钟重试
 PROXY_HINT=${KEYBOX_PROXY:-}            # 留空则自动探测
 TMPBASE=${KEYBOX_TMP:-/data/local/tmp}
 LOG_MAX=262144
@@ -110,6 +114,26 @@ do_check() {
     fi
 }
 
+pick_brand_url() {
+    # 从 keys.json 里挑一个指定厂商、strong、未吊销、到期最晚的 keybox
+    _brand="$1"
+    _json="$2"
+    awk -v brand="$_brand" '
+        BEGIN { RS = "\n  \\}," }
+        $0 ~ ("\"manufacturer\": \"" brand "\"") &&
+        $0 ~ "\"status\": \"strong\"" &&
+        $0 ~ "\"crl_revoked\": false" {
+            fs = 0; fl = 0; es = 0; el = 0
+            if (match($0, /"file": "[^"]+"/)) { fs = RSTART; fl = RLENGTH }
+            if (match($0, /"expires_at": "[^"]+"/)) { es = RSTART; el = RLENGTH }
+            if (fs && es) {
+                f = substr($0, fs + 9, fl - 10)
+                e = substr($0, es + 15, el - 16)
+                print e " " f
+            }
+        }' "$_json" | sort -r | head -1 | cut -d' ' -f2
+}
+
 do_refresh() {
     rotate_log
 
@@ -123,9 +147,26 @@ do_refresh() {
         return 1
     }
 
+    # 先按厂商筛选；拿不到就退回默认 /key
+    url="$SRC"
+    if [ -n "$BRAND" ]; then
+        if curl -fsSL -x "http://$px" --connect-timeout 15 --max-time 90 \
+                 -o "$tmpd/keys.json" "$INDEX" 2>/dev/null; then
+            _f=$(pick_brand_url "$BRAND" "$tmpd/keys.json")
+            if [ -n "$_f" ]; then
+                url="$BASE/$_f"
+                log "brand=$BRAND -> $_f"
+            else
+                log "no $BRAND keybox in index; falling back to $SRC"
+            fi
+        else
+            log "index fetch failed; falling back to $SRC"
+        fi
+    fi
+
     if ! curl -fsSL -x "http://$px" --connect-timeout 15 --max-time 180 \
-              -o "$tmpd/raw" "$SRC" 2>/dev/null; then
-        log "download failed via $px"
+              -o "$tmpd/raw" "$url" 2>/dev/null; then
+        log "download failed via $px ($url)"
         rm -rf "$tmpd"
         return 1
     fi
@@ -209,10 +250,13 @@ case "${1:-loop}" in
     loop)
         wait_boot || log "boot timeout, continue anyway"
         sleep 90
-        log "=== keybox-autorenew start (interval=${INTERVAL}s) ==="
+        log "=== keybox-autorenew start (interval=${INTERVAL}s retry=${RETRY}s) ==="
         while :; do
-            do_refresh
-            sleep "$INTERVAL"
+            if do_refresh; then
+                sleep "$INTERVAL"
+            else
+                sleep "$RETRY"
+            fi
         done
         ;;
     *)

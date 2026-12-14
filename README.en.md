@@ -144,6 +144,19 @@ adb shell "/data/adb/ksud kpm list"
 # expected: selinux_MAF_fork and fgetpriority
 ```
 
+**3.1 All eight KernelSU modules (one-shot)**
+
+The release zip now bundles all eight enabled KernelSU modules from the reference device under `ksu-modules/`: Zygisk Next, Vector, AlwaysStrongFork, HMA-OSS Zygisk, Lineage Hide 2.5, Lineage SUS Hide, Hide Lineage Props, and LiteGapps (arm64 / Android 17). After unzipping, install them all in one shot:
+
+```bash
+# on-device root shell / Termux su
+sh ksu-modules/install-all.sh
+# or from a PC
+pwsh -File scripts/install-ksu-modules.ps1 -Reboot
+```
+
+You can also flash each `ksu-modules/*.zip` from the SukiSU Nova manager. Versions, sha256 digests and install order are listed in `ksu-modules/README.md` and `ksu-modules/manifest.txt`. The disabled `zygisk_fusehide` module is not included.
+
 **4. Verify**
 
 Reboot once so `zz_kpm_load.sh` runs:
@@ -224,6 +237,18 @@ The script checks the model, backs up boot, pushes the modules, loads the KPMs, 
 │  ├─ fgetpriority.kpm
 │  ├─ clean_policy.bin
 │  └─ zz_kpm_load.sh
+├─ ksu-modules/                 # eight KernelSU module zips + one-shot install
+│  ├─ 01-zygisksu-1.5.3.zip
+│  ├─ 02-zygisk_vector-v2.2.zip
+│  ├─ 03-tricky_store-v1.0.6.zip
+│  ├─ 04-hma_oss_zygisk-oss-179.zip
+│  ├─ 05-lineage_hide-2.5.zip
+│  ├─ 06-lineage_sus_hide-1.0.zip
+│  ├─ 07-hide_lineage_props-1.0.0.zip
+│  ├─ 08-litegapps-arm64-17.0-v5.1.zip
+│  ├─ install-all.sh
+│  ├─ manifest.txt
+│  └─ README.md
 ├─ boot/
 │  ├─ README.md
 │  ├─ boot_kp_sukisu2.img
@@ -238,6 +263,7 @@ The script checks the model, backs up boot, pushes the modules, loads the KPMs, 
 │     └─ README.md
 └─ scripts/
    ├─ agent-install.ps1
+   ├─ install-ksu-modules.ps1
    └─ verify.ps1
 ```
 
@@ -247,7 +273,7 @@ The script checks the model, backs up boot, pushes the modules, loads the KPMs, 
 
 **SELinux layer:** `clean_policy.bin` is captured from the stock LineageOS boot before SukiSU policy is loaded. `selinux_MAF_fork.kpm` uses it for policydb redirect and filters `u:r:su`, `adbroot`, `ksu`, and `xposed` accesses.
 
-**Hidden-app layer:** `fgetpriority.kpm` only filters the UID list currently hidden by HMA. If apps are reinstalled, the HMA hidden list changes, or a system update changes UIDs, regenerate the KPM; edit `fgp_should_swap()` in `src/fgetpriority/fgetpriority.c`.
+**Hidden-app layer:** `fgetpriority.kpm` only filters the UID list currently hidden by HMA, and only when the caller is 春秋 (UID 10173); every other app gets the real `getpriority` result, so a generic probe cannot detect that any UID is hidden. If apps are reinstalled, the HMA hidden list changes, or a system update changes UIDs, regenerate the KPM; edit `CHUNQIU_UID` and `fgp_should_swap()` in `src/fgetpriority/fgetpriority.c`.
 
 Limitations:
 

@@ -1,0 +1,9 @@
+# id	version	bytes	sha256	filename
+zygisksu	1.5.3 (880-22a1bf5-release)	6638473	186a0a26c9fcb895af1954b42de831433c23d72d1bd0758b986069154359db67	01-zygisksu-1.5.3.zip
+zygisk_vector	v2.2 (3080-88f8e1fa-JingMatrix-Vector)	9316843	9ee8323575d615f7b3f1076ff60b2a63a49390ef11881b52632311a37f6f79cc	02-zygisk_vector-v2.2.zip
+tricky_store	v1.0.6	5173019	805ed76ea7bb71cc313c313ca63bef1b3b43b31c1278f76ff88d99d6433a82d3	03-tricky_store-v1.0.6.zip
+hma_oss_zygisk	oss-179	2631968	c7b99d668db58bb0acb51cbb01859b8c7736b978957d4dcad83bd177edb65e4d	04-hma_oss_zygisk-oss-179.zip
+lineage_hide	2.5	100496	b06ab72b53d08e426df8e4cbe803fc6befddb0f3caee54e042257f75e74322dc	05-lineage_hide-2.5.zip
+lineage_sus_hide	1.0	587	3c4caf47af58573941c96fa4d23daa9c12d5786a6efa72315ac9be519989a48f	06-lineage_sus_hide-1.0.zip
+hide_lineage_props	1.0.0	1901	952d6ef299094f0da64f37caeeb8bc16391550e79dbef949da83c61c18166017	07-hide_lineage_props-1.0.0.zip
+litegapps	v5.1	116758066	dbf9553b08e4938f3f9a9dffbd5c7e664c01f3fc4679c086af873cfdc6bd78e3	08-litegapps-arm64-17.0-v5.1.zip

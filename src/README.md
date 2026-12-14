@@ -16,7 +16,7 @@ make KP_DIR=/path/to/KernelPatch TARGET_COMPILE=aarch64-none-elf-
 
 ## fgetpriority
 
-`fgetpriority.c` 来自 `diabellzee/fgetpriority-kpm` 0.0.4，改动只有 `fgp_should_swap()` 的目标 UID 列表。当前列表来自本机 HMA-OSS 隐藏列表：
+`fgetpriority.c` 来自 `diabellzee/fgetpriority-kpm` 0.0.4，改动有两处：`fgp_should_swap()` 的目标 UID 列表，以及只对调用方春秋（`CHUNQIU_UID 10173`）生效的门限——其它应用调用 `getpriority` 时返回真实结果，避免被 Duck Detector 这类通用探针发现「有 UID 被隐藏」。当前目标 UID 列表来自本机 HMA-OSS 隐藏列表：
 
 ```text
 10183 10182 10174 10171 10177 10044 10045 10139 10133 10107

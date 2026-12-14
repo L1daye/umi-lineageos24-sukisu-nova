@@ -155,6 +155,19 @@ adb shell "/data/adb/ksud kpm list"
 # 期望两行：selinux_MAF_fork / fgetpriority
 ```
 
+**3.1 八个 KernelSU 模块（一站式）**
+
+release zip 里的 `ksu-modules/` 已经打进了参考设备上全部 8 个已启用模块：Zygisk Next、Vector、AlwaysStrongFork、HMA-OSS Zygisk、Lineage Hide 2.5、Lineage SUS Hide、Hide Lineage Props、LiteGapps（arm64 / Android 17）。解压后任选一种方式一次装完：
+
+```bash
+# 手机 root shell / Termux su
+sh ksu-modules/install-all.sh
+# 或 PC
+pwsh -File scripts/install-ksu-modules.ps1 -Reboot
+```
+
+也可以在 SukiSU Nova 管理器里逐个刷 `ksu-modules/*.zip`。每个模块的版本、sha256、安装顺序见 `ksu-modules/README.md` 与 `ksu-modules/manifest.txt`。参考设备上处于禁用状态的 `zygisk_fusehide` 没有打进来。
+
 **4. 验证**
 
 重启一次，让 `zz_kpm_load.sh` 自动加载：
@@ -235,6 +248,18 @@ pwsh -File scripts/agent-install.ps1 -Serial <设备序列号> -BootImage <boot_
 │  ├─ fgetpriority.kpm
 │  ├─ clean_policy.bin
 │  └─ zz_kpm_load.sh
+├─ ksu-modules/                 # 8 个 KernelSU 模块 zip + 一键安装
+│  ├─ 01-zygisksu-1.5.3.zip
+│  ├─ 02-zygisk_vector-v2.2.zip
+│  ├─ 03-tricky_store-v1.0.6.zip
+│  ├─ 04-hma_oss_zygisk-oss-179.zip
+│  ├─ 05-lineage_hide-2.5.zip
+│  ├─ 06-lineage_sus_hide-1.0.zip
+│  ├─ 07-hide_lineage_props-1.0.0.zip
+│  ├─ 08-litegapps-arm64-17.0-v5.1.zip
+│  ├─ install-all.sh
+│  ├─ manifest.txt
+│  └─ README.md
 ├─ boot/
 │  ├─ README.md
 │  ├─ boot_kp_sukisu2.img       # release asset，不放进 git（>100MB）
@@ -249,6 +274,7 @@ pwsh -File scripts/agent-install.ps1 -Serial <设备序列号> -BootImage <boot_
 │     └─ README.md
 └─ scripts/
    ├─ agent-install.ps1
+   ├─ install-ksu-modules.ps1
    └─ verify.ps1
 ```
 
@@ -258,7 +284,7 @@ pwsh -File scripts/agent-install.ps1 -Serial <设备序列号> -BootImage <boot_
 
 **SELinux 层**：`clean_policy.bin` 来自原厂 LineageOS stock boot（未加载 SukiSU policy 时）的 `/sys/fs/selinux/policy`。`selinux_MAF_fork.kpm` 用它做 policydb redirect，并对 `u:r:su`、`adbroot`、`ksu`、`xposed` 的访问返回干净 policy 的 EINVAL。
 
-**隐藏应用层**：`fgetpriority.kpm` 只对 HMA 当前隐藏列表里的 UID 生效。当前硬编码 UID 集合对应本机 HMA 配置（SukiSU Nova、InxLocker、HMA-OSS、InstallerX、Vector、FuseHide 及 LineageOS 系统应用等）。如果重装应用、改 HMA 隐藏列表或系统升级导致 UID 变化，需要重新生成 KPM；`src/fgetpriority/fgetpriority.c` 的 `fgp_should_swap()` 就是 UID 列表。
+**隐藏应用层**：`fgetpriority.kpm` 只对 HMA 当前隐藏列表里的 UID 生效，并且只对调用方是春秋（UID 10173）时返回 `ESRCH`，其它应用查询同一 UID 得到真实结果，避免被通用 getpriority 探针反查。当前硬编码 UID 集合对应本机 HMA 配置（SukiSU Nova、InxLocker、HMA-OSS、InstallerX、Vector、FuseHide 及 LineageOS 系统应用等）。如果重装应用、改 HMA 隐藏列表或系统升级导致 UID 变化，需要重新生成 KPM；`src/fgetpriority/fgetpriority.c` 中的 `CHUNQIU_UID` 和 `fgp_should_swap()` 就是调用方与 UID 列表。
 
 **限制**：
 

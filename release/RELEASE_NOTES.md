@@ -12,8 +12,15 @@
   - `fgetpriority.kpm`
   - `clean_policy.bin`
   - `zz_kpm_load.sh`
+  - `ksu-modules/`：8 个 KernelSU 模块 zip（Zygisk Next、Vector、AlwaysStrongFork、HMA-OSS Zygisk、Lineage Hide、Lineage SUS Hide、Hide Lineage Props、LiteGapps）+ `install-all.sh` + `manifest.txt`
   - `README.md` / `AGENTS.md` / 源码
 - `SHA256SUMS.txt`
+
+## 重新打包（2026-12-15）
+
+- release 的 modules zip 从只含两个 KPM 的归档，扩充为**一站式模块包**：新增 `ksu-modules/`，把参考设备上全部 8 个已启用 KernelSU 模块打进去，附 `install-all.sh`（手机 root shell）与 `scripts/install-ksu-modules.ps1`（PC）。
+- `fgetpriority.kpm` 更新为「只对调用方春秋（UID 10173）生效」，其它应用的 `getpriority` 探针看到真实结果。
+- `tools/keybox-autorenew` 更新为按厂商筛选 keybox（默认 `Xiaomi`）。
 
 ## 验证
 

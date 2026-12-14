@@ -22,11 +22,19 @@ KPM_DESCRIPTION("Filters sys_getpriority/setpriority/ioprio_get/ioprio_set to hi
 static void *g_find_user_addr;
 static bool g_hooked;
 
+#define CHUNQIU_UID 10173
+
 static __always_inline bool fgp_should_swap(uid_t who)
 {
     uid_t cuid = current_uid();
 
     if (cuid < MIN_APP_PROCESS_UID)
+        return false;
+
+    /* Only the detector that HMA must fool gets the swapped UID. Any other
+     * caller sees the real association, so a generic getpriority probe cannot
+     * notice that a UID is being hidden. */
+    if (cuid != CHUNQIU_UID)
         return false;
 
     if (who >= AID_USER_OFFSET)

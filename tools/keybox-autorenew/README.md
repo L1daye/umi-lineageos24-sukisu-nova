@@ -60,9 +60,13 @@ sh /data/adb/service.d/zz_keybox_autorenew.sh loop   # service.d 自己用
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `KEYBOX_SOURCE` | `https://evoker.qzz.io/key` | keybox 源，返回 XML 或 base64 均可 |
+| `KEYBOX_SOURCE` | `$KEYBOX_BASE/key` | 兜底 keybox 源，返回 XML 或 base64 均可 |
+| `KEYBOX_BRAND` | `Xiaomi` | 按 `keys.json` 的 `manufacturer` 选同类厂商、strong、未吊销、到期最晚的 keybox；留空则直接用 `KEYBOX_SOURCE` |
+| `KEYBOX_BASE` | `https://evoker.qzz.io` | 仓库根地址，`KEYBOX_INDEX` 和 `KEYBOX_SOURCE` 都从它派生 |
+| `KEYBOX_INDEX` | `$KEYBOX_BASE/keys.json` | keybox 列表索引 |
 | `KEYBOX_PROXY` | 自动探测 | 本地代理，探测顺序 7890/7891/…/1080/20172/6152 |
 | `KEYBOX_INTERVAL` | `21600` | 刷新间隔（秒），默认 6 小时 |
+| `KEYBOX_RETRY` | `600` | 拉取失败后的重试间隔（秒），默认 10 分钟 |
 
 换源示例：
 

@@ -1,3 +1,7 @@
+# KernelSU module zips ship inside the release archive, not in git.
+# litegapps alone is 116 MB (> GitHub's 100 MB file limit).
+ksu-modules/*.zip
+
 # Keep release assets and build outputs out of git.
 boot/*.img
 release/*.zip
